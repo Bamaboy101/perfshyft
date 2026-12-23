@@ -142,7 +142,7 @@ Daily development is a separate check from final building: a remote builder or c
 - Daily development: R 4.6 Intel Mac builds need macOS 11 or later; R also runs on Linux and Windows. (checked 2026-12-24; treat as stale after 90 days)
 - Daily development: Mojo runs on Apple silicon Macs with macOS 15 or later and on Linux, not on Intel Macs. (checked 2026-12-23; treat as stale after 90 days)
 - Daily development: Rattle runs only on x86-64 Linux. (checked 2026-12-23; treat as stale after 90 days)
-- Daily development: Expo SDK 58 needs Node.js 22.13 or later and supports macOS, Windows and Linux; with Expo Go or a cloud development build no Xcode or Android SDK is needed, and iOS needs an Apple Developer account. (checked 2026-12-24; treat as stale after 90 days)
+- Daily development: Expo SDK 58 needs Node.js 22.13 or later and supports macOS, Windows and Linux; with Expo Go or a cloud development build no Xcode or Android SDK is needed, and installing either on an iPhone needs an Apple Developer Program subscription. (checked 2026-12-24; treat as stale after 90 days)
 - Daily development: Electron supports macOS 13 (Ventura) and later, Windows and Linux. (checked 2026-12-24; treat as stale after 90 days)
 - Daily development: Qt 6.8 LTS builds need Xcode 15 (macOS 13.5 or later) and newer Qt needs more; Linux and Windows are supported. (checked 2026-12-24; treat as stale after 90 days)
 - Daily development: PySide6 6.8 LTS ships macOS 12 wheels; Linux and Windows are supported. (checked 2026-12-24; treat as stale after 90 days)

@@ -915,8 +915,8 @@ def _build_note(comp: _Component, lang: str | None, framework: str | None, local
     else:
         parts = _tool_notes(comp, _required_tools(comp, lang, names, android_here), local)
         if "expo" in names and store_app and record_status("xcode-ios", comp.machine)[0] != "YES":
-            parts.append("testing on iOS needs an iPhone and an Apple Developer account (no iOS Simulator on "
-                         f"{_host(comp.machine)})")
+            parts.append("testing on iOS needs an iPhone and an Apple Developer Program subscription (no iOS "
+                         f"Simulator on {_host(comp.machine)})")
     for os_name, targets in remote.items():
         labels = _list([_TARGET_NAMES.get(t, t) for t in targets])
         need = f" (iOS needs Xcode {xcode}+)" if store_app and "ios" in targets else ""

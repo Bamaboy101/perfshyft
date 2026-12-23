@@ -159,7 +159,7 @@
      "statement": "Daily development: Rattle runs only on x86-64 Linux.",
      "source": "https://github.com/anthropics/rattle/tree/3237c14", "checked": "2026-12-23"},
     {"id": "daily-expo", "tool": "expo", "daily": "expo", "label": "React Native with Expo", "daily_macos": "11", "systems": ["linux", "windows"],
-     "statement": "Daily development: Expo SDK 58 needs Node.js 22.13 or later and supports macOS, Windows and Linux; with Expo Go or a cloud development build no Xcode or Android SDK is needed, and iOS needs an Apple Developer account.",
+     "statement": "Daily development: Expo SDK 58 needs Node.js 22.13 or later and supports macOS, Windows and Linux; with Expo Go or a cloud development build no Xcode or Android SDK is needed, and installing either on an iPhone needs an Apple Developer Program subscription.",
      "source": "https://docs.expo.dev/get-started/set-up-your-environment/", "also_source": "https://docs.expo.dev/versions/latest/", "tested": "2026-12-24, macOS 12.7.6: SDK 58.0.26 installed, served iOS and Android dev bundles and exported with Node 22.24.0 and with Node 24.21.0 (Node 24 is not supported here).", "checked": "2026-12-24"},
     {"id": "daily-electron", "tool": "electron", "daily": "electron", "label": "Electron", "daily_macos": "13", "systems": ["linux", "windows"],
      "statement": "Daily development: Electron supports macOS 13 (Ventura) and later, Windows and Linux.",

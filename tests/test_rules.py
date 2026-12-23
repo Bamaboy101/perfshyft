@@ -218,8 +218,9 @@ class BuildNotes(unittest.TestCase):
 
     def test_ios_testing_remote_builder_and_unconfirmed_go_are_named(self):
         app, api = self.notes(BOOKING, local=NO_SDKS)
-        self.assertEqual(app, "testing on iOS needs an iPhone and an Apple Developer account (no iOS Simulator on "
-                         "macOS 12.7.6); build iOS and Android on the remote macOS builder (iOS needs Xcode 26+)")
+        self.assertEqual(app, "testing on iOS needs an iPhone and an Apple Developer Program subscription (no iOS "
+                         "Simulator on macOS 12.7.6); build iOS and Android on the remote macOS builder (iOS needs "
+                         "Xcode 26+)")
         self.assertEqual(api, "not confirmed on macOS 12.7.6: go 1.27.5 (WORKS_UNSUPPORTED; Go 1.26 is supported)")
 
     def test_missing_android_tools_are_named(self):
