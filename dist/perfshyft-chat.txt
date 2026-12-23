@@ -1,6 +1,6 @@
 Follow these instructions for this conversation.
 
-# PerfShyft, chat version (data 2026-12-23.3)
+# PerfShyft, chat version (data 2026-12-24.1)
 
 Apply these rules whenever someone plans or starts an app, website, system, tool, bot, model or new component, before any code. There is no PerfShyft engine here: start every recommendation with **"Judgement, not checked by the PerfShyft engine."**
 
@@ -102,6 +102,8 @@ Score each remaining language with the weighted average of its 0-5 scores below:
 - Bun requires macOS 13 or later. (checked 2026-12-23; treat as stale after 90 days)
 - Zig 0.15 and 0.16 require macOS 13+ and Zig 0.17 requires macOS 15+; the last release for macOS 12 is UNKNOWN. (checked 2026-12-23; treat as stale after 90 days)
 - Current Flutter needs Xcode 15 or later to build iOS and macOS apps. (checked 2026-12-23; treat as stale after 90 days)
+- Current Flutter is not officially supported for development on macOS 12: it includes the Dart SDK, which supports only the three latest macOS releases (15, 26 and 27). (checked 2026-12-24; treat as stale after 90 days)
+- The current Dart SDK supports developing and running Dart code only on the three latest macOS releases (15, 26 and 27). (checked 2026-12-24; treat as stale after 90 days)
 - Flutter apps run on macOS 12 and later; Flutter is phasing out Intel Mac support. (checked 2026-12-23; treat as stale after 90 days)
 - React Native 0.81 and later needs Xcode 16.1 or later to build iOS apps. (checked 2026-12-23; treat as stale after 90 days)
 - Kotlin Multiplatform 2.3 and later needs Xcode 26 for Apple targets. (checked 2026-12-23; treat as stale after 90 days)

@@ -3,7 +3,7 @@
 import datetime as dt
 import unittest
 
-from perfshyft.engine import decide
+from perfshyft.engine import decide, summarize
 from perfshyft.schema import EvaluationError
 
 from .cases import CASES, FOUR, LINUX, MACOS_CI, component, evaluation, priorities
@@ -101,7 +101,7 @@ class Builders(unittest.TestCase):
             result = run(evaluation(component("app", "mobile_app", "ios"), builders=builders))
             with self.subTest(builders=len(builders)):
                 self.assertEqual(result["status"], "NO_LANGUAGE")
-                self.assertIn("needs a remote macOS builder", " ".join(result["warnings"]))
+                self.assertIn("needs a remote macOS builder", result["choices"][0]["build_note"])
         result = run(evaluation(component("app", "mobile_app", "ios"), builders=[MACOS_CI]))
         self.assertEqual((result["status"], result["choices"][0]["language"]), ("OK", "Swift"))
 
@@ -123,10 +123,51 @@ class BrokenTools(unittest.TestCase):
         result = run(WATCHER, local={**HERE, "os_version": "13.0", "broken": ["rust"]})
         self.assertEqual(result["choices"][0]["language"], "Rust")
 
-    def test_an_unsupported_toolchain_is_allowed_with_a_warning(self):
-        result = run(WATCHER, local={**HERE, "unsupported": {"rust": "rust 1.99.0"}})
-        self.assertEqual(result["choices"][0]["language"], "Rust")
-        self.assertIn("WORKS_UNSUPPORTED", " ".join(result["warnings"]))
+    def test_an_unsupported_toolchain_is_allowed_with_a_build_note(self):
+        choice = first(WATCHER, local={**HERE, "unsupported": {"rust": "rust 1.99.0"},
+                                       "installed": {"rust": True}})
+        self.assertEqual(choice["language"], "Rust")
+        self.assertEqual(choice["build_note"], "not confirmed on macOS 12.7.6: rust 1.99.0 (WORKS_UNSUPPORTED)")
+
+
+BOOKING = next(ev for cid, ev, _ in FOUR if cid == "mobile-booking")
+# This Mac for the booking app: Go newer than macOS 12 supports, no Flutter, JDK or Android SDK.
+NO_SDKS = {**HERE, "unsupported": {"go": "go 1.27.5"},
+           "installed": {"go": True, "jvm": False, "flutter": False, "android-sdk": False}}
+
+
+class BuildNotes(unittest.TestCase):
+    def notes(self, ev, **kwargs) -> list:
+        return [c.get("build_note") for c in summarize(run(ev, **kwargs))["components"]]
+
+    def test_missing_tools_unconfirmed_macos_and_remote_builder_are_named(self):
+        app, api = self.notes(BOOKING, local=NO_SDKS)
+        for part in ("not installed: Flutter, JDK, Android SDK", "not confirmed on macOS 12.7.6: Flutter (needs "
+                     "macOS 15+), JDK (needs macOS 13+)", "build iOS and Android on the remote macOS builder"):
+            self.assertIn(part, app)
+        self.assertEqual(api, "not confirmed on macOS 12.7.6: go 1.27.5 (WORKS_UNSUPPORTED)")
+
+    def test_a_missing_tool_names_the_last_version_for_this_macos(self):
+        api = self.notes(BOOKING, local={**HERE, "installed": {"go": False}})[1]
+        self.assertEqual(api, "not installed: Go 1.26")
+
+    def test_no_note_when_nothing_is_needed(self):
+        self.assertEqual(self.notes(WATCHER, local={**HERE, "installed": {"rust": True}}), [None])
+        ready = {**MACOS_CI, "toolchains": ["flutter", "java", "android-sdk", "go"]}
+        booking = {**BOOKING, "project": {**BOOKING["project"], "build_machine": ready}}
+        self.assertEqual(self.notes(booking), [None, None])
+
+    def test_an_app_that_cannot_build_here_names_only_the_remote_builder(self):
+        ios = evaluation(component("app", "mobile_app", "ios"), builders=[MACOS_CI])
+        self.assertEqual(self.notes(ios, local=NO_SDKS),
+                         ["build iOS on the remote macOS builder (iOS needs Xcode 26+)"])
+
+    def test_rattle_builds_on_the_remote_linux_builder(self):
+        selected = [choice for _, ev, _, _ in CASES for choice in run(ev)["choices"]
+                    if choice["rattle"]["status"] == "SELECTED"]
+        self.assertTrue(selected)
+        for choice in selected:
+            self.assertEqual(choice["build_note"], "build linux_x64 on the remote Linux builder")
 
 
 def record(project: int, language: str = "rust", bad: bool = True, kind: str = "cli_or_helper",

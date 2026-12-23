@@ -313,7 +313,7 @@ def save(document: dict, project: str, approve: bool = False, today: dt.date | N
             }
     write_decision(root, fresh)
     out = {"saved": True, "file": str(path),
-           "components": [{"component": c["component"], "language": c["language"], "path": c["path"]}
+           "components": [{k: c[k] for k in ("component", "language", "path", "build_note") if k in c}
                           for c in fresh["choices"]]}
     if kept:
         out["kept_existing"] = kept

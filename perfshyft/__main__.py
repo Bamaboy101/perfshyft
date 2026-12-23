@@ -131,6 +131,8 @@ def _decision_text(decision: dict) -> str:
         out.append(f"\n{c['component']}:")
         if c.get("framework"):
             out.append(f"  framework: {c['framework']}")
+        if c.get("build_note"):
+            out.append(f"  build: {c['build_note']}")
         out.append(f"  rattle: {c['rattle']['reason']}")
         if c["rattle"].get("advice"):
             out.append(f"  advice: {c['rattle']['advice']}")
@@ -181,7 +183,8 @@ def _emit(value: dict, text: bool, render=_render) -> None:
 def _save_text(value: dict) -> str:
     if value.get("saved"):
         rows = [[c["component"], c["language"], c["path"]] for c in value["components"]]
-        return f"saved {value['file']}\n" + _table(["component", "language", "path"], rows)
+        notes = [f"{c['component']}: {c['build_note']}" for c in value["components"] if "build_note" in c]
+        return "\n".join([f"saved {value['file']}", _table(["component", "language", "path"], rows), *notes])
     if value.get("unchanged"):
         return f"unchanged {value['file']}"
     return "\n".join([("BLOCKED: " if value.get("blocked") else "") + value["reason"], *value.get("difference", [])])

@@ -38,7 +38,7 @@ Show only this table, in your reply:
 | Component | Language | Why | Rattle status |
 |---|---|---|---|
 
-State a USER_REQUIRED conflict once, in "Why". Show full scores only if asked (`full: true` or `--full`). While planning, present it as a proposal.
+State a USER_REQUIRED conflict once, in "Why". Under the table, give each component's `build_note` if it has one (a missing tool, a tool not confirmed on this macOS, or a remote builder). Show full scores only if asked (`full: true` or `--full`). While planning, present it as a proposal.
 
 - `NEEDS_CHECK`: no language is confirmed. Tell the user the fact to verify; write no code until it is settled.
 - `NO_LANGUAGE`: say why and what would fix it (a remote builder, a looser limit, another library).

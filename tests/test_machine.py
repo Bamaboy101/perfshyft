@@ -72,6 +72,18 @@ class FakeTools(unittest.TestCase):
         full = self.doctor(folder, full=True)
         self.assertIn("candidates", full["tools"]["go"])
 
+    def test_build_tools_are_known_by_presence_or_a_test_run(self):
+        folder = self.tool("bin", "go", "go version go1.27.5 darwin/amd64")
+        self.tool("bin", "flutter", "Flutter 3.50.0")
+        (self.root / "sdk").mkdir()
+        path = os.pathsep.join([folder, "/bin", "/usr/bin"])
+        with mock.patch.dict(os.environ, {"PATH": path, "ANDROID_HOME": str(self.root / "sdk")}):
+            before = local_status()["installed"]
+            self.doctor(folder)
+            after = local_status()["installed"]
+        self.assertEqual(before, {"flutter": True, "dotnet": False, "android-sdk": True})
+        self.assertEqual((after["go"], after["rust"], after["jvm"]), (True, False, False))
+
     def test_read_only_report_runs_and_writes_nothing(self):
         self.doctor(self.tool("bin", "go", "go version go1.26.0 darwin/amd64"))
         data = store.data_dir()

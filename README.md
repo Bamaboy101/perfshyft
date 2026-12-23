@@ -13,6 +13,8 @@ It never calls an LLM, never uses the network, and needs no account or key. It i
 5. If the top two are within 5 percent, the language already in the project wins, then the one adding no new toolchain.
 6. The accepted result goes to `perfshyft.decision.json`, a gate keeps new source files to it, and `audit` finds any that got around it.
 
+A component also gets a `build_note` when, and only when, building it needs something more: a required tool that is not installed, a tool not confirmed on this macOS, or a remote builder. Flutter, the .NET SDK and the Android SDK are detected by presence; other tools come from the last `doctor` run.
+
 Kinds: browser_ui, website, mobile_app, desktop_app, browser_extension, game, api_service, database_app, realtime_service, llm_agent, data_pipeline, compute_engine, model_training, model_inference, cli_or_helper, automation, embedded. Languages: Python, TypeScript, JavaScript, Go, Rust, C, C++, Zig, Swift, Kotlin, Java, C#, Dart, Elixir, Julia, PHP, Ruby, R, Mojo and Rattle.
 
 Every decision reports Rattle ([anthropics/rattle](https://github.com/anthropics/rattle), also written Rettle): `SELECTED` (explicit experimental build, `linux_x64`, working toolchain, all gates pass), `READY_LATER` (it suits the part; information only, never changes the choice; when Rust won, keep that part a small isolated crate) or `NOT_SUITABLE` with the reason.
@@ -47,7 +49,7 @@ Output is compact JSON; `--text` prints tables. Exit 0: success or allowed. 2: b
 | Status | Meaning |
 |---|---|
 | `SUPPORTED` | officially supported and passes |
-| `WORKS_UNSUPPORTED` | passes, but newer than the official line or support not confirmed (warning) |
+| `WORKS_UNSUPPORTED` | passes, but newer than the official line or support not confirmed (warning; decisions name it in `build_note`) |
 | `FAILED` | installed but fails: treated as unavailable |
 | `NOT_INSTALLED` | not found |
 

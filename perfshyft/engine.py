@@ -2,7 +2,8 @@
 
 No network and no model calls. A decision is a function of the evaluation, the
 language data, the recorded results and, for this machine, which installed
-tools failed their test. Only the date stamp and stale warnings use the date.
+tools failed their test; build notes also use which tools are installed. Only
+the date stamp and stale warnings use the date.
 """
 
 from __future__ import annotations
@@ -30,6 +31,14 @@ _TOOLCHAINS = {
     "flutter": "dart", "elixir": "beam", "erlang": "beam", "julia": "julia", "zig": "zig", "php": "php",
     "ruby": "ruby", "r": "r", "rscript": "r", "mojo": "mojo", "rattle": "rattle", "rettle": "rattle",
 }
+# How build notes name tools and systems, and where limit entries use another tool name.
+_TOOL_NAMES = {
+    "android-sdk": "Android SDK", "beam": "Elixir", "dotnet": ".NET SDK", "flutter": "Flutter", "jvm": "JDK",
+    "node": "Node.js", "php": "PHP",
+}
+_TOOL_LIMITS = {"beam": "elixir", "jvm": "jdk"}
+_OS_NAMES = {"macos": "macOS", "linux": "Linux", "windows": "Windows"}
+_TARGET_NAMES = {"ios": "iOS", "android": "Android"}
 
 
 @lru_cache(maxsize=1)
@@ -660,6 +669,100 @@ def _reason(plan: _Plan, rule: str | None) -> str:
     return text + "."
 
 
+def _required_tools(comp: _Component, lang: str, framework: str | None) -> list[str]:
+    """Build tools this choice needs: its toolchain or Flutter, plus platform SDKs."""
+    data, _ = load_data()
+    # Flutter (and Flame, which runs on it) brings its own Dart SDK.
+    flutter = lang == "dart" and (comp.kind in ("mobile_app", "desktop_app", "game") or "Flutter" in (framework or ""))
+    tools = ["flutter" if flutter else data["languages"][lang]["toolchain"]]
+    if "android" in comp.targets:
+        tools += ["jvm", "android-sdk"]
+    if "tauri" in comp.libraries:
+        tools.append("rust")
+    return list(dict.fromkeys(tools))
+
+
+def _unconfirmed(tool: str, machine: dict) -> str | None:
+    """What current releases of `tool` need when this macOS is not confirmed for them."""
+    entry = limit_entry(_TOOL_LIMITS.get(tool, tool), "min_macos")
+    if not entry or machine["os"] != "macos":
+        return None
+    needs = []
+    if version_tuple(machine["os_version"])[:2] < version_tuple(str(entry["min_macos"])):
+        needs.append(f"macOS {entry['min_macos']}+")
+    if entry.get("macos_arch", machine["arch"]) != machine["arch"]:
+        needs.append("Apple silicon")
+    return "needs " + " on ".join(needs) if needs else None
+
+
+def _tool_notes(comp: _Component, tools: list[str], local: dict | None) -> list[str]:
+    """The 'not installed' and 'not confirmed' parts of a build note, for the build machine."""
+    machine = comp.machine
+    listed = {t.strip().lower() for t in machine.get("toolchains", [])}
+    listed |= {_TOOLCHAINS.get(t, t) for t in listed}
+    found = (local or {}).get("installed", {})
+    unsupported = (local or {}).get("unsupported", {})
+    missing, unconfirmed = [], []
+    for tool in tools:
+        name = _TOOL_NAMES.get(tool, tool.title())
+        installed = True if tool in listed else found.get(tool)
+        # A stated toolchain list names the language tools that work there.
+        if installed is None and "toolchains" in machine and tool in _TOOLCHAINS.values():
+            installed = False
+        if installed and tool in unsupported:
+            unconfirmed.append(f"{unsupported[tool]} (WORKS_UNSUPPORTED)")
+        elif need := _unconfirmed(tool, machine):
+            unconfirmed.append(f"{name} ({need})")
+        if installed is False:
+            cap = limit_entry(_TOOL_LIMITS.get(tool, tool), "macos_max")
+            major = _mac_major(machine)
+            if cap and major is not None and major <= cap["macos_max"]:
+                name = f"{name} {cap['version']}"
+            missing.append(name)
+    parts = [f"not installed: {', '.join(missing)}"] if missing else []
+    if unconfirmed:
+        os_name = _OS_NAMES.get(machine["os"], machine["os"])
+        parts.append(f"not confirmed on {os_name} {machine['os_version']}: {', '.join(unconfirmed)}")
+    return parts
+
+
+def _build_note(comp: _Component, lang: str | None, framework: str | None, local: dict | None) -> str | None:
+    """Only what building needs beyond this machine: missing or unconfirmed tools and remote builders."""
+    data, _ = load_data()
+    xcode = limit_entry("app-store", "needs_xcode")["needs_xcode"]
+    store_app = comp.kind == "mobile_app" and "ios" in comp.targets
+    ios_needs = f"iOS needs a remote macOS builder with Xcode {xcode}+"
+    if lang not in data["languages"]:
+        blocked = store_app and all(_check_tool("app-store", b)[0] != "yes" for b in comp.builders)
+        return ios_needs if blocked else None
+    remote: dict[str, list[str]] = {}
+    without: list[str] = []
+    builds_here = False
+    for target in comp.targets:
+        if lang == "rattle" and comp.machine["os"] != "linux":
+            here = "no"  # Rattle compiles only on x86-64 Linux.
+        else:
+            here = _build_status(lang, comp.kind, target, [comp.machine], comp.broken)[0]
+        builds_here = builds_here or here != "no"
+        if here == "yes":
+            continue
+        builder = next((b for b in comp.builders[1:]
+                        if _build_status(lang, comp.kind, target, [b], set())[0] == "yes"), None)
+        if builder:
+            remote.setdefault(builder["os"], []).append(target)
+        elif here == "no":
+            without.append(target)
+    parts = []
+    if builds_here and lang != "rattle":
+        parts = _tool_notes(comp, _required_tools(comp, lang, framework), local)
+    for os_name, targets in remote.items():
+        names = _list([_TARGET_NAMES.get(t, t) for t in targets])
+        need = f" (iOS needs Xcode {xcode}+)" if store_app and "ios" in targets else ""
+        parts.append(f"build {names} on the remote {_OS_NAMES.get(os_name, os_name)} builder{need}")
+    parts += [ios_needs if store_app and t == "ios" else f"{t} needs a remote builder" for t in without]
+    return "; ".join(parts) or None
+
+
 def _component_path(comp: _Component, count: int) -> str:
     if "path" in comp.raw:
         return clean_path(comp.raw["path"])
@@ -729,7 +832,6 @@ def decide(evaluation: dict, today: dt.date | None = None, results=(), local: di
     project = evaluation["project"]
     here = local is not None and _same_machine(project["build_machine"], local)
     broken = set(local["broken"]) if here else set()
-    unsupported = local["unsupported"] if here else {}
     result = {
         "perfshyft": __version__,
         "data_version": data["data_version"],
@@ -830,24 +932,15 @@ def decide(evaluation: dict, today: dt.date | None = None, results=(), local: di
             )
             if verify:
                 choice["verify"] = verify
+        note = _build_note(comp, plan.choice, choice.get("framework"), local if here else None)
+        if note:
+            choice["build_note"] = note
         choice["language_id"] = plan.choice
         choice["scores"] = plan.scores()
         choice["removed"] = plan.removed
         result["choices"].append(choice)
-        if plan.choice:
-            tool = data["languages"].get(plan.choice, {}).get("toolchain")
-            if tool in unsupported:
-                result["warnings"].append(
-                    f"{comp.name}: the installed {unsupported[tool]} passes its test but is not officially "
-                    "supported on this macOS (WORKS_UNSUPPORTED)."
-                )
         if "pytorch" in comp.libraries and "macos_x64" in comp.targets:
             result["warnings"].append(f"{comp.name}: {limit_entry('pytorch', 'python_max')['statement']}")
-        if comp.kind == "mobile_app" and "ios" in comp.targets:
-            store = limit_entry("app-store", "needs_xcode")
-            if not any((_xcode(b) or (0,)) >= version_tuple(store["needs_xcode"]) for b in comp.builders):
-                result["warnings"].append(
-                    f"{comp.name}: the iOS app needs a remote macOS builder. {store['statement']}")
     if any(plan.comp.limits for plan in plans):
         result["warnings"].append("Limits are checked against judged floors, not measurements: measure after building.")
     result["allowed"] = _allowed(plans, result["choices"], existing)
@@ -856,7 +949,7 @@ def decide(evaluation: dict, today: dt.date | None = None, results=(), local: di
 
 _DEFAULT_FIELDS = (
     "component", "language", "runtime", "framework", "runner_up", "clear_or_close", "reason", "basis", "rattle",
-    "verify", "assumptions", "changes_if",
+    "build_note", "verify", "assumptions", "changes_if",
 )
 
 

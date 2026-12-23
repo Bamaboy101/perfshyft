@@ -14,6 +14,7 @@ import platform
 import re
 import shutil
 import subprocess
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -272,12 +273,26 @@ def _toolchain_status(tools: dict) -> tuple[set, dict]:
     return broken, unsupported
 
 
+def _installed(cache: dict) -> dict[str, bool]:
+    """Which build tools are here: SDKs by PATH and folder, language tools from the last doctor run."""
+    # Flutter and .NET are not test-run (they update themselves or need a project): presence only.
+    present = {name: shutil.which(name) is not None for name in ("flutter", "dotnet")}
+    default = Path.home() / ("Library/Android/sdk" if sys.platform == "darwin" else "Android/Sdk")
+    present["android-sdk"] = os.path.isdir(os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
+                                           or default)
+    if cache.get("tested"):
+        for name, spec in TOOLS.items():
+            found = any(os.path.exists(c["path"]) for c in cache["tools"].get(name, []))
+            present[spec["toolchain"]] = present.get(spec["toolchain"], False) or found
+    return present
+
+
 def local_status() -> dict:
     """What a decision needs to know about this machine, from the last doctor run. Read only."""
-    cached = store.read_json("toolchains.json", {"tools": {}})["tools"]
-    fresh = {name: [c for c in candidates if _unchanged(c)] for name, candidates in cached.items()}
+    cache = store.read_json("toolchains.json", {"tools": {}})
+    fresh = {name: [c for c in candidates if _unchanged(c)] for name, candidates in cache["tools"].items()}
     broken, unsupported = _toolchain_status(fresh)
-    return {**host(), "broken": sorted(broken), "unsupported": unsupported}
+    return {**host(), "broken": sorted(broken), "unsupported": unsupported, "installed": _installed(cache)}
 
 
 def decide_here(evaluation: dict, today: dt.date | None = None) -> dict:
