@@ -25,7 +25,7 @@ Request [`sample_request.json`](sample_request.json), result [`sample_response.j
 
 ## Call points
 
-1. **After planning.** Build the evaluation from the plan (`perfshyft_schema`), call `perfshyft_decide`, and show the short table (component, language, why, Rattle status) as a proposal, with each component's `build_note` under it when present (daily development needs another machine, a missing or unconfirmed tool, a remote builder, or an iPhone for testing).
+1. **After planning.** Build the evaluation from the plan (`perfshyft_schema`), call `perfshyft_decide`, and show the short table (component, language, why, Rattle status) as a proposal, with each component's `build_note` under it when present (daily development needs another machine or a quick test first, a missing or unconfirmed tool, a remote builder, or an iPhone for testing).
 2. **Before the first source file** of a new project or component. Persist the decision by piping the same evaluation to the CLI, `printf '%s' "$EVALUATION" | perfshyft save - --project <dir>` (it recalculates and writes the full result; a short decision is rejected), then check each new source path with `perfshyft_check` using the saved file. `save` exits 2 with a difference when a different decision exists; pass `--approve` only after the user agrees.
 
 Before calling work finished, `perfshyft audit --project <dir>` lists source files in a language the decision does not allow. Once it works, `perfshyft outcome --project <dir>` records the result.

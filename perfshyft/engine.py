@@ -515,6 +515,8 @@ def record_status(name: str, machine: dict) -> tuple[str, str]:
     if system != "macos":
         if system in entry["systems"]:
             return "YES", ""
+        if entry.get("only"):  # the source says it runs nowhere else
+            return "UNSUPPORTED", f"{label} does not run on {_OS_NAMES.get(system, system)}"
         return "UNKNOWN", f"no stated {_OS_NAMES.get(system, system)} support for {label}"
     floor = entry.get("daily_macos")
     if floor is None:
@@ -883,9 +885,18 @@ def _tool_notes(comp: _Component, tools: list[str], local: dict | None) -> list[
     return parts
 
 
+def _quick_test(comp: _Component, names: list[str], stack: str) -> str:
+    """What is not confirmed on this machine, and the test to run before relying on it."""
+    unknown = [daily_record(n) for n in names if record_status(n, comp.machine)[0] == "UNKNOWN"]
+    tests = [e.get("quick_test", f"create a new {stack} project and run it") for e in unknown]
+    here = "this Mac" if comp.machine["os"] == "macos" else "this machine"
+    return (f"daily development with {_list([e['label'] for e in unknown])} not confirmed on {here}, "
+            f"run a quick test first: {' and then '.join(tests)}")
+
+
 def _build_note(comp: _Component, lang: str | None, framework: str | None, local: dict | None,
                 daily: tuple[str, str] | None) -> str | None:
-    """Only what is needed: daily development elsewhere, missing or unconfirmed tools, remote builders."""
+    """Only what is needed: daily development elsewhere or a test first, tools, remote builders."""
     data, _ = load_data()
     xcode = limit_entry("app-store", "needs_xcode")["needs_xcode"]
     store_app = comp.kind in _STORE_APPS and "ios" in comp.targets
@@ -910,13 +921,16 @@ def _build_note(comp: _Component, lang: str | None, framework: str | None, local
         android_here |= target == "android" and here != "no"
         if here == "no":
             without.append(target)
-    if status != "YES":
+    if status == "UNSUPPORTED":
         parts = [f"daily development needs another machine ({why})"]
+    elif status == "UNKNOWN":
+        parts = [_quick_test(comp, names, framework or data["languages"][lang]["name"])]
     else:
         parts = _tool_notes(comp, _required_tools(comp, lang, names, android_here), local)
         if "expo" in names and store_app and record_status("xcode-ios", comp.machine)[0] != "YES":
-            parts.append("testing on iOS needs an iPhone and an Apple Developer Program subscription (no iOS "
-                         f"Simulator on {_host(comp.machine)})")
+            parts.append("test iOS on an iPhone with Expo Go from the App Store and a free Expo account (no paid "
+                         "Apple Developer subscription; a development build needs one), as "
+                         f"{_host(comp.machine)} has no current iOS Simulator")
     for os_name, targets in remote.items():
         labels = _list([_TARGET_NAMES.get(t, t) for t in targets])
         need = f" (iOS needs Xcode {xcode}+)" if store_app and "ios" in targets else ""

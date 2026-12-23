@@ -203,6 +203,23 @@ class DailyDevelopment(unittest.TestCase):
         self.assertEqual(app["language_id"], next(iter(app["scores"])))
         self.assertEqual(app["build_note"], "daily development needs another machine (Electron needs macOS 13+)")
 
+    def test_unconfirmed_daily_development_names_a_quick_test_instead(self):
+        rails = first(BY_ID["website-rails"])
+        self.assertEqual((rails["language"], rails["build_note"]), (
+            "Ruby", "daily development with Ruby not confirmed on this Mac, run a quick test first: install a current "
+            "Ruby, then `gem install rails && rails new probe && cd probe && bin/rails test`"))
+        llama = first(BY_ID["inference-llama-mac"])
+        self.assertEqual(llama["language"], "C++")
+        self.assertIn("daily development with llama.cpp not confirmed on this Mac, run a quick test first: build "
+                      "llama.cpp", llama["build_note"])
+        self.assertNotIn("another machine", llama["build_note"])
+
+    def test_a_tool_that_runs_only_elsewhere_is_unsupported_not_unconfirmed(self):
+        ios = first(evaluation(component("app", "mobile_app", "ios", required_language="swift"), machine=LINUX,
+                               builders=[MACOS_CI]))
+        self.assertIn("daily development needs another machine (iOS development (Xcode 26) does not run on Linux)",
+                      ios["build_note"])
+
     def test_an_ios_app_without_a_builder_needs_a_cloud_build_service(self):
         result = run(booking(remote_builders=None))
         app, api = result["choices"]
@@ -218,9 +235,10 @@ class BuildNotes(unittest.TestCase):
 
     def test_ios_testing_remote_builder_and_unconfirmed_go_are_named(self):
         app, api = self.notes(BOOKING, local=NO_SDKS)
-        self.assertEqual(app, "testing on iOS needs an iPhone and an Apple Developer Program subscription (no iOS "
-                         "Simulator on macOS 12.7.6); build iOS and Android on the remote macOS builder (iOS needs "
-                         "Xcode 26+)")
+        self.assertEqual(app, "test iOS on an iPhone with Expo Go from the App Store and a free Expo account (no "
+                         "paid Apple Developer subscription; a development build needs one), as macOS 12.7.6 has no "
+                         "current iOS Simulator; build iOS and Android on the remote macOS builder (iOS needs Xcode "
+                         "26+)")
         self.assertEqual(api, "not confirmed on macOS 12.7.6: go 1.27.5 (WORKS_UNSUPPORTED; Go 1.26 is supported)")
 
     def test_missing_android_tools_are_named(self):

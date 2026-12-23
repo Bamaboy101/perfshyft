@@ -111,8 +111,9 @@ def body() -> str:
         "final building and signing only. Mark each choice YES, UNSUPPORTED or UNKNOWN for daily development on the "
         "build machine, from the \"Daily development\" limits below (anything not stated is UNKNOWN). If the highest "
         "score is not YES and another language that passes is YES, choose the best YES one and show the higher "
-        "scoring one as runner up, with the reason. If none is YES, keep the best score and say that daily "
-        "development needs another machine. Never fix the answer to one language.",
+        "scoring one as runner up, with the reason. If none is YES, keep the best score: when it is UNSUPPORTED "
+        "say that daily development needs another machine; when it is UNKNOWN say it is not confirmed on this Mac, "
+        "run a quick test first, and name the test. Never fix the answer to one language.",
         "",
         "## Languages",
         "",
@@ -124,7 +125,8 @@ def body() -> str:
         "",
         "## Version and platform limits",
         "",
-        *[f"- {e['statement']} (checked {e['checked']}; treat as stale after {limits['stale_after_days']} days)"
+        *[f"- {e['statement']}" + (f" Quick test: {e['quick_test']}." if "quick_test" in e else "")
+          + f" (checked {e['checked']}; treat as stale after {limits['stale_after_days']} days)"
           for e in limits["limits"]],
         "",
         "## Rattle (also written Rettle, anthropics/rattle)",

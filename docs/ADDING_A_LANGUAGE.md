@@ -32,7 +32,7 @@ Also:
 - add it to the `libraries` and `features` it really supports; leave the rest out;
 - `footprint` floors are optional; without them, components with size, memory or startup limits treat it as `UNKNOWN`;
 - version or OS limits go to `perfshyft/data/limits.json` (`min_macos`, `macos_max`, `min_version`, `needs_xcode`), each with `source` and `checked`;
-- a daily development record for its toolchain in the same file (`"daily": "<toolchain>"`, `label`, `systems`, `daily_macos` or `"no"`, plus `tested` for a real local test); leave `daily_macos` out when no official source states it, so it stays `UNKNOWN`. A framework that needs more than its language gets its own record and a `framework_daily` entry in `languages.json`;
+- a daily development record for its toolchain in the same file (`"daily": "<toolchain>"`, `label`, `systems`, `daily_macos` or `"no"`, plus `tested` for a real local test); leave `daily_macos` out when no official source states it, so it stays `UNKNOWN`, and then give a `quick_test` to run first. A framework that needs more than its language gets its own record and a `framework_daily` entry in `languages.json`;
 - a tool test in `perfshyft/machine.py` (`TOOLS`) so `doctor` can verify an installed copy;
 - change `data_version` in `languages.json`.
 

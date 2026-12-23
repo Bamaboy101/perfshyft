@@ -146,4 +146,6 @@ def problems(languages: dict | None = None, limits: dict | None = None) -> list[
                 or not (floor == "no" or re.fullmatch(r"\d+(\.\d+)?", floor))):
             found.append(f"daily development {record}: needs a label, systems (linux, windows) "
                          "and a macOS version or 'no'")
+        if "daily_macos" not in entry and not entry.get("quick_test"):
+            found.append(f"daily development {record}: without a macOS version it needs a quick_test")
     return found
