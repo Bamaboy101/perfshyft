@@ -119,15 +119,15 @@ def _check_tool(tool: str, builder: dict) -> tuple[str, str]:
     if entry:
         major = _mac_major(builder)
         if major is not None and major < entry["min_macos"]:
-            return entry["below"], entry["statement"]
+            return entry["below"], entry["statement"].rstrip(".")
         return "yes", ""
     entry = _limit(tool, "needs_xcode")
     if entry:
         xcode = _xcode(builder)
         if xcode is None:
-            return "unknown", f"the builder's Xcode version is not stated; {entry['statement']}"
+            return "unknown", f"the builder's Xcode version is not stated; {entry['statement'].rstrip('.')}"
         if xcode < _version(entry["needs_xcode"]):
-            return entry["below"], entry["statement"]
+            return entry["below"], entry["statement"].rstrip(".")
     return "yes", ""
 
 
