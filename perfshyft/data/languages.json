@@ -1,5 +1,5 @@
 {
-  "data_version": "2026-12-23.1",
+  "data_version": "2026-12-23.2",
   "note": "Scores, weights and compatibility entries are engineering judgement, not measurements.",
   "criteria": ["speed", "memory", "startup", "package_size", "correctness", "development_speed"],
   "weights": {
