@@ -39,6 +39,9 @@ _TOOL_NAMES = {
 _TOOL_LIMITS = {"beam": "elixir", "jvm": "jdk"}
 _OS_NAMES = {"macos": "macOS", "linux": "Linux", "windows": "Windows"}
 _TARGET_NAMES = {"ios": "iOS", "android": "Android"}
+# Kinds whose iOS build is an App Store upload.
+_STORE_APPS = ("mobile_app", "game")
+_WORST = {"YES": 0, "UNKNOWN": 1, "UNSUPPORTED": 2}
 
 
 @lru_cache(maxsize=1)
@@ -279,6 +282,23 @@ def _footprint(comp: _Component, lang: str, target: str) -> list | None:
     return floor or data["languages"][lang].get("footprint", {}).get(family)
 
 
+def _ios_builder(comp: _Component, answers: tuple = ("yes",)) -> bool:
+    """Is a builder that can (or, with "unknown" accepted, might) upload to the App Store stated?"""
+    return any(b["os"] == "macos" and _check_tool("app-store", b)[0] in answers for b in comp.builders)
+
+
+def _cloud_builder() -> dict:
+    """A current cloud build service: arm64 macOS with the newest Xcode any tool needs."""
+    _, limits = load_data()
+    xcode = max((e["needs_xcode"] for e in limits["limits"] if "needs_xcode" in e), key=version_tuple)
+    return {"os": "macos", "os_version": f"{version_tuple(xcode)[0]}.0", "arch": "arm64", "xcode_version": xcode}
+
+
+def _cloud_fact() -> str:
+    xcode = limit_entry("app-store", "needs_xcode")["needs_xcode"]
+    return f"a cloud build service (macOS with Xcode {xcode}+) is needed"
+
+
 def _gates(comp: _Component, lang: str) -> tuple[list[str], list[str], str | None]:
     """Removal reasons, unknowns, and 'build' or 'limit' if that alone removed it."""
     data, _ = load_data()
@@ -314,6 +334,9 @@ def _gates(comp: _Component, lang: str) -> tuple[list[str], list[str], str | Non
                     elif found == "unknown":
                         unknown.append(f"running on {target} {version}: {why}")
         status, why = _build_status(lang, comp.kind, target, comp.builders, comp.broken)
+        if (status == "no" and target == "ios" and comp.kind in _STORE_APPS and not _ios_builder(comp)
+                and _build_status(lang, comp.kind, target, [_cloud_builder()], set())[0] == "yes"):
+            status, why = "unknown", _cloud_fact()  # A service can be arranged: a fact to verify.
         if status == "no":
             remove(f"cannot be built for {target} on the build machine or a remote builder: {why}", "build")
         elif status == "unknown":
@@ -478,6 +501,102 @@ def _framework(comp: _Component, lang: str) -> str | None:
     return "; ".join(([base] if base else []) + extras) or None
 
 
+def daily_record(name: str) -> dict | None:
+    _, limits = load_data()
+    return next((e for e in limits["limits"] if e.get("daily") == name), None)
+
+
+def record_status(name: str, machine: dict) -> tuple[str, str]:
+    """(YES, UNSUPPORTED or UNKNOWN, why) for daily development with one record on this build machine."""
+    entry = daily_record(name)
+    if entry is None:
+        return "UNKNOWN", f"no record covers {name}"
+    label, system = entry["label"], machine["os"]
+    if system != "macos":
+        if system in entry["systems"]:
+            return "YES", ""
+        return "UNKNOWN", f"no stated {_OS_NAMES.get(system, system)} support for {label}"
+    floor = entry.get("daily_macos")
+    if floor is None:
+        return "UNKNOWN", f"no stated macOS support for {label}"
+    if floor == "no":
+        return "UNSUPPORTED", f"{label} does not run on macOS"
+    if version_tuple(machine["os_version"])[:2] < version_tuple(floor):
+        return "UNSUPPORTED", f"{label} needs macOS {floor}+"
+    if entry.get("daily_arch", machine["arch"]) != machine["arch"]:
+        return "UNSUPPORTED", f"{label} needs Apple silicon"
+    return "YES", ""
+
+
+def _framework_records(framework: str | None, lang: str) -> list[str]:
+    """Daily development records a framework string adds beyond its language's toolchain."""
+    data, _ = load_data()
+    table = data["framework_daily"]
+    chunks = (c.strip().lower() for part in (framework or "").split(";") for c in part.split(" + "))
+    return list(dict.fromkeys(x for x in (table.get(f"{lang}:{c}") or table.get(c) for c in chunks) if x))
+
+
+def _with_toolchain(toolchain: str, extra: list[str]) -> list[str]:
+    """The language toolchain plus framework records, unless a framework brings its own (Flutter, Unity)."""
+    if any(daily_record(n).get("own_toolchain") for n in extra):
+        return extra
+    return list(dict.fromkeys([toolchain, *extra]))
+
+
+def _daily_names(comp: _Component, lang: str, framework: str | None) -> list[str]:
+    """Records for daily development of this choice: toolchain, framework and platform tools."""
+    data, _ = load_data()
+    names = _framework_records(framework, lang)
+    toolchain = data["languages"][lang]["toolchain"]
+    if toolchain == "swift" and not set(comp.targets) <= set(data["build"]["apple_targets"]):
+        toolchain = "swift-6"  # Apple's Swift for macOS 12 only serves Apple apps.
+    names = _with_toolchain(toolchain, names)
+    if "expo" not in names:  # Expo needs no local Xcode or Android SDK.
+        names += [r for t, r in (("ios", "xcode-ios"), ("android", "android-studio")) if t in comp.targets]
+    return names
+
+
+def _worst(names: list[str], machine: dict) -> tuple[str, str]:
+    return max((record_status(n, machine) for n in names), key=lambda s: _WORST[s[0]])
+
+
+def _daily(comp: _Component, lang: str) -> tuple[str, str]:
+    """Can `lang` be developed day to day on the build machine? Remote builders do not count."""
+    data, _ = load_data()
+    if lang not in data["languages"]:
+        return "UNKNOWN", f"no data for {lang}"
+    spec = data["languages"][lang]
+    if spec["toolchain"] in comp.broken:
+        return "UNSUPPORTED", f"the installed {spec['name']} toolchain failed its test"
+    return _worst(_daily_names(comp, lang, _framework(comp, lang)), comp.machine)
+
+
+def daily_table(machine: dict, broken: set = frozenset()) -> dict:
+    """Daily development on this build machine for every language and framework PerfShyft knows."""
+    data, _ = load_data()
+
+    def row(toolchain: str, extra: list[str]) -> dict:
+        names = _with_toolchain(toolchain, extra)
+        status, why = (("UNSUPPORTED", "the installed toolchain failed its test") if toolchain in broken
+                       else _worst(names, machine))
+        return {"status": status, **({"why": why} if why else {}), "records": names}
+
+    languages = {s["name"]: row(s["toolchain"], []) for s in data["languages"].values()}
+    frameworks = {}
+    for kind in data["kinds"].values():
+        for table in [kind.get("framework", {}), *kind.get("framework_by_target", {}).values()]:
+            for lang, framework in table.items():
+                frameworks.setdefault(framework, row(data["languages"][lang]["toolchain"],
+                                                     _framework_records(framework, lang)))
+    listed = {name.lower() for name in frameworks}
+    for name, entry in data["libraries"].items():
+        if entry.get("framework") and name not in listed:
+            lang = entry["yes"][0]
+            frameworks[name] = row(data["languages"][lang]["toolchain"], _framework_records(name, lang))
+    platforms = {daily_record(n)["label"]: row(n, []) for n in ("xcode-ios", "android-studio", "swift-6")}
+    return {"languages": languages, "frameworks": frameworks, "platforms": platforms}
+
+
 def _runtime(comp: _Component, lang: str) -> str:
     data, _ = load_data()
     spec = data["languages"].get(lang, {}).get("runtime")
@@ -509,6 +628,15 @@ def _runtime(comp: _Component, lang: str) -> str:
                     f"and NumPy {limit_entry('pytorch', 'numpy')['numpy']}")
         parts.append(text.format(**values))
     return " / ".join(dict.fromkeys(parts))
+
+
+def _host(machine: dict) -> str:
+    return f"{_OS_NAMES.get(machine['os'], machine['os'])} {machine['os_version']}"
+
+
+def _developable(ranking: list, eligible: dict, daily: dict) -> list:
+    """Confirmed languages that can be developed on the build machine; the whole ranking if none can."""
+    return [x for x in ranking if not eligible[x[0]] and daily[x[0]][0] == "YES"] or ranking
 
 
 def _list(items: list[str]) -> str:
@@ -548,6 +676,8 @@ class _Plan:
             else:
                 self.eligible[lang] = unknown
         self.ranking = _rank(comp, self.eligible, comp.priorities)
+        self.daily = {lang: _daily(comp, lang) for lang in [*data["languages"], *filter(None, [comp.required])]}
+        self.pool = _developable(self.ranking, self.eligible, self.daily)
         self.rattle = _rattle(comp)
         self.choice: str | None = None
         self.forced: str | None = None
@@ -561,9 +691,9 @@ class _Plan:
             if self.eligible[self.ranking[0][0]]:  # nothing confirmed passes
                 self.needs_check = True
             else:
-                self.close = _is_close(self.ranking, self.eligible)
+                self.close = _is_close(self.pool, self.eligible)
                 if not self.close:
-                    self.choice = self.ranking[0][0]
+                    self.choice = self.pool[0][0]
 
     def runner_up(self) -> str | None:
         return next((lang for lang, _ in self.ranking if lang != self.choice), None)
@@ -576,6 +706,8 @@ class _Plan:
                 out[lang]["unknown"] = self.eligible[lang]
         if self.choice and self.choice not in out and self.choice in load_data()[0]["languages"]:
             out[self.choice] = _score(self.comp, self.choice, self.comp.priorities)
+        for lang, parts in out.items():
+            parts["daily"] = self.daily[lang][0]
         return out
 
     def unknowns(self) -> list[str]:
@@ -585,8 +717,17 @@ class _Plan:
             return _gates(self.comp, self.choice)[1]
         return ["PerfShyft has no data for this language"] if self.choice else []
 
+    def passed_over(self) -> str | None:
+        """The top scorer, when it lost only because it cannot be developed on the build machine."""
+        if self.forced or not self.choice or self.daily[self.choice][0] != "YES":
+            return None
+        top = self.ranking[0][0]
+        return top if top != self.choice and self.daily[top][0] != "YES" and not self.eligible[top] else None
+
     def verify(self) -> list[dict]:
-        return [{"language": language_name(lang), "facts": self.eligible[lang]} for lang, _ in self.ranking[:2]]
+        ranked = [lang for lang, _ in self.ranking]
+        shown = [x for x in ranked if self.daily[x][0] == "YES"] or ranked  # only options we could choose
+        return [{"language": language_name(lang), "facts": self.eligible[lang]} for lang in shown[:2]]
 
 
 def _other_toolchains(plan: _Plan, plans: list[_Plan], existing: set) -> set:
@@ -615,7 +756,7 @@ def _changes_if(plan: _Plan, existing: set, used: set, installed: set) -> str:
                 continue
             variant = copy.copy(comp)
             variant.priorities = comp.weighted({**comp.raw["priorities"], name: value})
-            ranking = _rank(variant, plan.eligible, variant.priorities)
+            ranking = _developable(_rank(variant, plan.eligible, variant.priorities), plan.eligible, plan.daily)
             pick = (_tie_break(ranking, existing, used, installed)[0]
                     if _is_close(ranking, plan.eligible) else ranking[0][0])
             if pick != plan.choice:
@@ -628,9 +769,12 @@ def _changes_if(plan: _Plan, existing: set, used: set, installed: set) -> str:
         text = "No single priority change flips it; a new target, main operation or required library would"
     chosen = next((parts["score"] for lang, parts in plan.ranking if lang == plan.choice), 0)
     for cause, change in (("build", "a remote builder"), ("limit", "looser size, memory or startup limits")):
-        back = [x for x in plan.blocked[cause] if _score(comp, x, comp.priorities)["score"] > chosen]
+        back = [x for x in plan.blocked[cause] if _score(comp, x, comp.priorities)["score"] > chosen
+                and (plan.daily[x][0] == "YES" or plan.daily[plan.choice][0] != "YES")]
         if back:
             text += f"; {change} would bring back {_list([language_name(x) for x in back])}"
+    if passed := plan.passed_over():
+        text += f"; daily development support for {language_name(passed)} here would make it the choice"
     if plan.rattle["status"] == "READY_LATER":
         text += "; an experimental linux_x64 build with a working Rattle toolchain would make Rattle SELECTED"
     return text + "."
@@ -648,6 +792,10 @@ def _reason(plan: _Plan, rule: str | None) -> str:
             problems += removed + [f"UNKNOWN {u}" for u in unknown]
         elif plan.unknowns():
             problems.append("UNKNOWN " + ", ".join(plan.unknowns()))
+        status, why = plan.daily[plan.choice]
+        if status != "YES" and plan.choice in load_data()[0]["languages"]:
+            state = "unsupported" if status == "UNSUPPORTED" else "not confirmed"
+            problems.append(f"daily development is {state} on {_host(comp.machine)} ({why})")
         if plan.choice == "rattle":
             problems.append(load_data()[0]["rattle"]["maturity"])
         tail = f"Conflict: {'; '.join(problems)}." if problems else "No conflict found."
@@ -660,22 +808,27 @@ def _reason(plan: _Plan, rule: str | None) -> str:
         libs = f" with {_list(comp.libraries)}" if comp.libraries else ""
         text = f"Only {name} passes the gates{libs}: {_fit_reason(comp, plan.choice)}"
     elif rule:
-        runner = language_name(plan.runner_up())
-        text = f"Close with {runner}; chose {name}, which {rule}: {_fit_reason(comp, plan.choice)}{_strengths(comp, parts)}"
+        other = language_name(next(lang for lang, _ in plan.pool[:2] if lang != plan.choice))
+        text = f"Close with {other}; chose {name}, which {rule}: {_fit_reason(comp, plan.choice)}{_strengths(comp, parts)}"
     else:
-        text = f"{name} scores highest for this {what}: {_fit_reason(comp, plan.choice)}{_strengths(comp, parts)}"
+        lead = (f"is the best choice for this {what} that can be developed here" if plan.passed_over()
+                else f"scores highest for this {what}")
+        text = f"{name} {lead}: {_fit_reason(comp, plan.choice)}{_strengths(comp, parts)}"
     if comp.kind == "model_training" and "macos_x64" in comp.targets:
         text += "; run real training on a cloud GPU, this Intel Mac has no CUDA GPU"
+    if passed := plan.passed_over():
+        status, why = plan.daily[passed]
+        state = "unsupported" if status == "UNSUPPORTED" else "not confirmed"
+        text = (f"{language_name(passed)} scores higher, but its daily development is {state} on "
+                f"{_host(comp.machine)} ({why}). {text}")
     return text + "."
 
 
-def _required_tools(comp: _Component, lang: str, framework: str | None) -> list[str]:
-    """Build tools this choice needs: its toolchain or Flutter, plus platform SDKs."""
+def _required_tools(comp: _Component, lang: str, names: list[str], android_here: bool) -> list[str]:
+    """Tools needed on the build machine: the toolchain or Flutter, Android tools where used, Rust for Tauri."""
     data, _ = load_data()
-    # Flutter (and Flame, which runs on it) brings its own Dart SDK.
-    flutter = lang == "dart" and (comp.kind in ("mobile_app", "desktop_app", "game") or "Flutter" in (framework or ""))
-    tools = ["flutter" if flutter else data["languages"][lang]["toolchain"]]
-    if "android" in comp.targets:
+    tools = ["flutter" if "flutter" in names else data["languages"][lang]["toolchain"]]
+    if "android" in comp.targets and ("expo" not in names or android_here):
         tools += ["jvm", "android-sdk"]
     if "tauri" in comp.libraries:
         tools.append("rust")
@@ -695,6 +848,13 @@ def _unconfirmed(tool: str, machine: dict) -> str | None:
     return "needs " + " on ".join(needs) if needs else None
 
 
+def _last_supported(tool: str, machine: dict) -> str | None:
+    """The last version of `tool` for this older macOS, if newer ones need a newer system."""
+    cap = limit_entry(_TOOL_LIMITS.get(tool, tool), "macos_max")
+    major = _mac_major(machine)
+    return cap["version"] if cap and major is not None and major <= cap["macos_max"] else None
+
+
 def _tool_notes(comp: _Component, tools: list[str], local: dict | None) -> list[str]:
     """The 'not installed' and 'not confirmed' parts of a build note, for the build machine."""
     machine = comp.machine
@@ -709,56 +869,58 @@ def _tool_notes(comp: _Component, tools: list[str], local: dict | None) -> list[
         # A stated toolchain list names the language tools that work there.
         if installed is None and "toolchains" in machine and tool in _TOOLCHAINS.values():
             installed = False
+        cap = _last_supported(tool, machine)
         if installed and tool in unsupported:
-            unconfirmed.append(f"{unsupported[tool]} (WORKS_UNSUPPORTED)")
+            hint = f"; {name} {cap} is supported" if cap else ""
+            unconfirmed.append(f"{unsupported[tool]} (WORKS_UNSUPPORTED{hint})")
         elif need := _unconfirmed(tool, machine):
             unconfirmed.append(f"{name} ({need})")
         if installed is False:
-            cap = limit_entry(_TOOL_LIMITS.get(tool, tool), "macos_max")
-            major = _mac_major(machine)
-            if cap and major is not None and major <= cap["macos_max"]:
-                name = f"{name} {cap['version']}"
-            missing.append(name)
+            missing.append(f"{name} {cap}" if cap else name)
     parts = [f"not installed: {', '.join(missing)}"] if missing else []
     if unconfirmed:
-        os_name = _OS_NAMES.get(machine["os"], machine["os"])
-        parts.append(f"not confirmed on {os_name} {machine['os_version']}: {', '.join(unconfirmed)}")
+        parts.append(f"not confirmed on {_host(machine)}: {', '.join(unconfirmed)}")
     return parts
 
 
-def _build_note(comp: _Component, lang: str | None, framework: str | None, local: dict | None) -> str | None:
-    """Only what building needs beyond this machine: missing or unconfirmed tools and remote builders."""
+def _build_note(comp: _Component, lang: str | None, framework: str | None, local: dict | None,
+                daily: tuple[str, str] | None) -> str | None:
+    """Only what is needed: daily development elsewhere, missing or unconfirmed tools, remote builders."""
     data, _ = load_data()
     xcode = limit_entry("app-store", "needs_xcode")["needs_xcode"]
-    store_app = comp.kind == "mobile_app" and "ios" in comp.targets
-    ios_needs = f"iOS needs a remote macOS builder with Xcode {xcode}+"
+    store_app = comp.kind in _STORE_APPS and "ios" in comp.targets
+    ios_needs = f"iOS needs a cloud build service (macOS with Xcode {xcode}+)"
     if lang not in data["languages"]:
-        blocked = store_app and all(_check_tool("app-store", b)[0] != "yes" for b in comp.builders)
-        return ios_needs if blocked else None
+        return ios_needs if store_app and not _ios_builder(comp, ("yes", "unknown")) else None
+    names = _daily_names(comp, lang, framework)
+    status, why = daily
     remote: dict[str, list[str]] = {}
     without: list[str] = []
-    builds_here = False
+    android_here = False
     for target in comp.targets:
-        if lang == "rattle" and comp.machine["os"] != "linux":
-            here = "no"  # Rattle compiles only on x86-64 Linux.
-        else:
-            here = _build_status(lang, comp.kind, target, [comp.machine], comp.broken)[0]
-        builds_here = builds_here or here != "no"
-        if here == "yes":
-            continue
+        here = ("no" if lang == "rattle" and comp.machine["os"] != "linux"  # Rattle compiles only on Linux.
+                else _build_status(lang, comp.kind, target, [comp.machine], comp.broken)[0])
         builder = next((b for b in comp.builders[1:]
                         if _build_status(lang, comp.kind, target, [b], set())[0] == "yes"), None)
-        if builder:
+        # A toolchain that does not run here cannot build here. An Expo app's cloud build covers
+        # Android too, so no local Android SDK is needed then.
+        if builder and (here != "yes" or status == "UNSUPPORTED" or "expo" in names and target == "android"):
             remote.setdefault(builder["os"], []).append(target)
-        elif here == "no":
+            continue
+        android_here |= target == "android" and here != "no"
+        if here == "no":
             without.append(target)
-    parts = []
-    if builds_here and lang != "rattle":
-        parts = _tool_notes(comp, _required_tools(comp, lang, framework), local)
+    if status != "YES":
+        parts = [f"daily development needs another machine ({why})"]
+    else:
+        parts = _tool_notes(comp, _required_tools(comp, lang, names, android_here), local)
+        if "expo" in names and store_app and record_status("xcode-ios", comp.machine)[0] != "YES":
+            parts.append("testing on iOS needs an iPhone and an Apple Developer account (no iOS Simulator on "
+                         f"{_host(comp.machine)})")
     for os_name, targets in remote.items():
-        names = _list([_TARGET_NAMES.get(t, t) for t in targets])
+        labels = _list([_TARGET_NAMES.get(t, t) for t in targets])
         need = f" (iOS needs Xcode {xcode}+)" if store_app and "ios" in targets else ""
-        parts.append(f"build {names} on the remote {_OS_NAMES.get(os_name, os_name)} builder{need}")
+        parts.append(f"build {labels} on the remote {_OS_NAMES.get(os_name, os_name)} builder{need}")
     parts += [ios_needs if store_app and t == "ios" else f"{t} needs a remote builder" for t in without]
     return "; ".join(parts) or None
 
@@ -865,7 +1027,7 @@ def decide(evaluation: dict, today: dt.date | None = None, results=(), local: di
     for index, plan in enumerate(plans):
         if plan.choice is None and plan.ranking and not plan.needs_check:
             others = _other_toolchains(plan, plans, existing_set)
-            plan.choice, rules[index] = _tie_break(plan.ranking, existing_set, others, installed)
+            plan.choice, rules[index] = _tie_break(plan.pool, existing_set, others, installed)
 
     for plan, rule in zip(plans, rules):
         comp = plan.comp
@@ -906,10 +1068,17 @@ def decide(evaluation: dict, today: dt.date | None = None, results=(), local: di
         else:
             if plan.needs_check:
                 verify = plan.verify()
-                facts = "; or ".join(f"for {v['language']}: {', '.join(v['facts'])}" for v in verify)
                 status = "NEEDS_CHECK"
-                reason = f"NEEDS_CHECK: nothing confirmed passes. Verify {facts}."
-                change = "Confirm the named fact (state the builder or version), or change that requirement."
+                cloud = f"building for ios: {_cloud_fact()}"
+                if any(cloud in v["facts"] for v in verify):
+                    others = list(dict.fromkeys(f for v in verify for f in v["facts"] if f != cloud))
+                    reason = (f"NEEDS_CHECK: {_cloud_fact()} to build and sign the iOS app, and none is stated."
+                              + (f" Also verify: {', '.join(others)}." if others else ""))
+                    change = "State the cloud build service as a remote builder."
+                else:
+                    facts = "; or ".join(f"for {v['language']}: {', '.join(v['facts'])}" for v in verify)
+                    reason = f"NEEDS_CHECK: nothing confirmed passes. Verify {facts}."
+                    change = "Confirm the named fact (state the builder or version), or change that requirement."
             else:
                 verify = None
                 status = "NO_LANGUAGE"
@@ -932,7 +1101,8 @@ def decide(evaluation: dict, today: dt.date | None = None, results=(), local: di
             )
             if verify:
                 choice["verify"] = verify
-        note = _build_note(comp, plan.choice, choice.get("framework"), local if here else None)
+        note = _build_note(comp, plan.choice, choice.get("framework"), local if here else None,
+                           plan.daily.get(plan.choice))
         if note:
             choice["build_note"] = note
         choice["language_id"] = plan.choice

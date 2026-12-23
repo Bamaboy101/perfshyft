@@ -1,6 +1,6 @@
 Follow these instructions for this conversation.
 
-# PerfShyft, chat version (data 2026-12-24.1)
+# PerfShyft, chat version (data 2026-12-24.2)
 
 Apply these rules whenever someone plans or starts an app, website, system, tool, bot, model or new component, before any code. There is no PerfShyft engine here: start every recommendation with **"Judgement, not checked by the PerfShyft engine."**
 
@@ -14,7 +14,7 @@ Fill this in from the conversation before naming a language. `?` marks optional 
 
 ## 2. Remove languages, and say why
 
-- cannot run on the target, or cannot be built on the build machine or a stated remote builder (Apple targets build only on macOS);
+- cannot run on the target, or cannot be built on the build machine or a stated remote builder (Apple targets build only on macOS; an iOS app without a macOS builder is not removed for that: answer NEEDS_CHECK and say a cloud build service with macOS and Xcode 26+ is needed);
 - lacks a required library or platform feature;
 - its floor below exceeds max_package_mb (MB), max_memory_mb (MB), max_startup_ms (ms);
 - anything not stated here is UNKNOWN: never choose an UNKNOWN language while a confirmed one passes; if nothing confirmed passes, answer NEEDS_CHECK and name the fact to verify.
@@ -40,6 +40,8 @@ Fill this in from the conversation before naming a language. `?` marks optional 
 ## 3. Score and choose
 
 Score each remaining language with the weighted average of its 0-5 scores below: the component's priorities (large data adds 1 to speed and memory), the kind's ecosystem fit with its weight, maintainability (weight 3) and concurrency (weight low 0, medium 2, high 5). Within 5 percent, prefer a language already in the project, then one adding no new toolchain. Use as few languages as practical. Keep a language the user requires (USER_REQUIRED) and state any serious conflict once. In an existing project keep its languages, evaluate only new components and never start a rewrite. Scores are engineering judgement, not measurements or probabilities.
+
+Daily development is a separate check from final building: a remote builder or cloud build service covers final building and signing only. Mark each choice YES, UNSUPPORTED or UNKNOWN for daily development on the build machine, from the "Daily development" limits below (anything not stated is UNKNOWN). If the highest score is not YES and another language that passes is YES, choose the best YES one and show the higher scoring one as runner up, with the reason. If none is YES, keep the best score and say that daily development needs another machine. Never fix the answer to one language.
 
 ## Languages
 
@@ -109,7 +111,7 @@ Score each remaining language with the weighted average of its 0-5 scores below:
 - Kotlin Multiplatform 2.3 and later needs Xcode 26 for Apple targets. (checked 2026-12-23; treat as stale after 90 days)
 - Kotlin 2.5 and later no longer supports Intel Macs as a Kotlin/Native build host. (checked 2026-12-23; treat as stale after 90 days)
 - .NET 8 support for macOS 12 ended in 2024 and .NET 10 supports macOS 15 and later. (checked 2026-12-23; treat as stale after 90 days)
-- Current JDK releases are not certified on macOS 12 (Oracle JDK 21 and 25 certify macOS 15). (checked 2026-12-23; treat as stale after 90 days)
+- Eclipse Temurin JDK 17, 21 and 25 LTS support macOS 12 and later on Intel Macs. (checked 2026-12-24; treat as stale after 90 days)
 - Since April 28, 2026, apps uploaded to App Store Connect must be built with Xcode 26 or later. (checked 2026-12-23; treat as stale after 90 days)
 - CPython 3.12 installers are built for macOS 11 and later. (checked 2026-12-23; treat as stale after 90 days)
 - Julia supports x86-64 macOS 10.14 and later (Tier 1). (checked 2026-12-23; treat as stale after 90 days)
@@ -119,6 +121,39 @@ Score each remaining language with the weighted average of its 0-5 scores below:
 - R 4.6 Intel Mac builds need macOS 11 or later. (checked 2026-12-23; treat as stale after 90 days)
 - Mojo runs on Linux (x86-64-v3 or ARM64) and on Apple silicon with macOS 15 or later, not on Intel Macs. (checked 2026-12-23; treat as stale after 90 days)
 - Rattle runs only on x86-64 Linux with AVX2, building its compiler needs 32 GiB of memory, and it is an unmaintained, unaudited research preview. (checked 2026-12-23; treat as stale after 90 days)
+- Daily development: CPython 3.12 installers support macOS 11 and later, Linux and Windows. (checked 2026-12-23; treat as stale after 90 days)
+- Daily development: Node.js 22 lists macOS 11 and later (Node.js 24 needs 13.5); Node.js also drops systems their vendor no longer supports, and Apple no longer updates macOS 12. (checked 2026-12-24; treat as stale after 90 days)
+- Daily development: Go 1.26 is the last release that runs on macOS 12; Linux and Windows are supported. (checked 2026-12-23; treat as stale after 90 days)
+- Daily development: Rust runs on macOS 10.12 and later (Tier 2 with host tools), Linux and Windows (Tier 1). (checked 2026-12-24; treat as stale after 90 days)
+- Daily development: Apple's Command Line Tools 14.2 run on macOS 12.5 and later; Clang also runs on Linux and Windows. (checked 2026-12-24; treat as stale after 90 days)
+- Daily development: the current Zig 0.17 needs macOS 15 or later (0.15 and 0.16 need 13); Linux and Windows builds are provided. (checked 2026-12-24; treat as stale after 90 days)
+- Daily development for macOS apps: Xcode 14.2 with Swift 5.7 is Apple's last release for macOS 12; Swift also runs on Linux and Windows. (checked 2026-12-24; treat as stale after 90 days)
+- Daily development beyond Apple targets: Swift 6 comes with Xcode 16, which needs macOS 14.5 or later. (checked 2026-12-24; treat as stale after 90 days)
+- Daily iOS development: App Store builds need Xcode 26, which needs macOS 15.6; Xcode 14.2 on macOS 12 reaches only iOS 16.2 devices. (checked 2026-12-24; treat as stale after 90 days)
+- Daily development: Eclipse Temurin JDK 17, 21 and 25 LTS support macOS 12 and later on Intel Macs, Linux and Windows. (checked 2026-12-24; treat as stale after 90 days)
+- Daily Android development: Android Studio runs on macOS 12 and later (6th generation Intel Core or newer), Linux and Windows; Intel Mac support is being phased out. (checked 2026-12-24; treat as stale after 90 days)
+- Daily development: .NET 10 supports macOS 15 and later, Linux and Windows. (checked 2026-12-24; treat as stale after 90 days)
+- Daily development: the current Dart SDK supports the three latest macOS releases (15, 26, 27), Linux and Windows. (checked 2026-12-24; treat as stale after 90 days)
+- Daily development: current Flutter runs on the Dart SDK, which supports the three latest macOS releases (15, 26, 27), Linux and Windows. (checked 2026-12-24; treat as stale after 90 days)
+- Daily development: the Elixir install guide lists macOS package managers and scripts without a minimum macOS version; Linux and Windows are listed. (checked 2026-12-24; treat as stale after 90 days)
+- Daily development: Julia supports x86-64 macOS 10.14 and later, Linux and Windows. (checked 2026-12-23; treat as stale after 90 days)
+- Daily development: PHP does not ship with macOS and states no minimum macOS for third party packages or source builds; Linux and Windows installs are documented. (checked 2026-12-24; treat as stale after 90 days)
+- Daily development: Ruby's install guide names Homebrew for macOS without a minimum macOS version; Linux and Windows are listed. (checked 2026-12-24; treat as stale after 90 days)
+- Daily development: R 4.6 Intel Mac builds need macOS 11 or later; R also runs on Linux and Windows. (checked 2026-12-24; treat as stale after 90 days)
+- Daily development: Mojo runs on Apple silicon Macs with macOS 15 or later and on Linux, not on Intel Macs. (checked 2026-12-23; treat as stale after 90 days)
+- Daily development: Rattle runs only on x86-64 Linux. (checked 2026-12-23; treat as stale after 90 days)
+- Daily development: Expo SDK 58 needs Node.js 22.13 or later and supports macOS, Windows and Linux; with Expo Go or a cloud development build no Xcode or Android SDK is needed, and iOS needs an Apple Developer account. (checked 2026-12-24; treat as stale after 90 days)
+- Daily development: Electron supports macOS 13 (Ventura) and later, Windows and Linux. (checked 2026-12-24; treat as stale after 90 days)
+- Daily development: Qt 6.8 LTS builds need Xcode 15 (macOS 13.5 or later) and newer Qt needs more; Linux and Windows are supported. (checked 2026-12-24; treat as stale after 90 days)
+- Daily development: PySide6 6.8 LTS ships macOS 12 wheels; Linux and Windows are supported. (checked 2026-12-24; treat as stale after 90 days)
+- Daily development: GTK's macOS guide builds from source and states no minimum macOS version; Linux and Windows are documented. (checked 2026-12-24; treat as stale after 90 days)
+- Daily development: PyTorch 2.2.2, the last official Intel Mac build, installs on macOS 10.9 and later; train on a cloud GPU. (checked 2026-12-24; treat as stale after 90 days)
+- Daily development: current JAX has no Intel Mac build; 0.4.38 is the last one (macOS 10.14 and later, Python 3.10 to 3.13). (checked 2026-12-24; treat as stale after 90 days)
+- Daily development: current TensorFlow has no Intel Mac build; 2.16.2 is the last one (macOS 10.15 and later, Python 3.10 to 3.12). (checked 2026-12-24; treat as stale after 90 days)
+- Daily development: ONNX Runtime 1.19.2 is the last release with a Python build for macOS 12 and earlier; newer releases need a newer macOS or Apple silicon. (checked 2026-12-24; treat as stale after 90 days)
+- Daily development: llama.cpp's build guide states no minimum macOS and its releases ship macOS builds for Apple silicon only. (checked 2026-12-24; treat as stale after 90 days)
+- Daily development: Tauri 2 supports macOS 10.15 and later, Windows 7 and later and Linux. (checked 2026-12-24; treat as stale after 90 days)
+- Daily development: the Unity 6.3 editor needs macOS 13 or later, Windows 10 or later, or Ubuntu. (checked 2026-12-24; treat as stale after 90 days)
 
 ## Rattle (also written Rettle, anthropics/rattle)
 

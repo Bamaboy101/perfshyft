@@ -25,7 +25,7 @@ Request [`sample_request.json`](sample_request.json), result [`sample_response.j
 
 ## Call points
 
-1. **After planning.** Build the evaluation from the plan (`perfshyft_schema`), call `perfshyft_decide`, and show the short table (component, language, why, Rattle status) as a proposal, with each component's `build_note` under it when present (a missing tool, a tool not confirmed on this macOS, or a remote builder).
+1. **After planning.** Build the evaluation from the plan (`perfshyft_schema`), call `perfshyft_decide`, and show the short table (component, language, why, Rattle status) as a proposal, with each component's `build_note` under it when present (daily development needs another machine, a missing or unconfirmed tool, a remote builder, or an iPhone for testing).
 2. **Before the first source file** of a new project or component. Persist the decision by piping the same evaluation to the CLI, `printf '%s' "$EVALUATION" | perfshyft save - --project <dir>` (it recalculates and writes the full result; a short decision is rejected), then check each new source path with `perfshyft_check` using the saved file. `save` exits 2 with a difference when a different decision exists; pass `--approve` only after the user agrees.
 
 Before calling work finished, `perfshyft audit --project <dir>` lists source files in a language the decision does not allow. Once it works, `perfshyft outcome --project <dir>` records the result.
@@ -38,7 +38,7 @@ Decide again only if the target, the main operation or a required library change
 |---|---|
 | `OK` | every component has a confirmed language |
 | `NOT_NEEDED` | no code component |
-| `NEEDS_CHECK` | nothing confirmed passes for a component: verify the facts in its `verify` list; write no code yet |
+| `NEEDS_CHECK` | nothing confirmed passes for a component, such as an iOS app without a cloud build service: verify the facts in its `verify` list; write no code yet |
 | `NO_LANGUAGE` | every language failed a gate: show the reasons; ask for a remote builder or a changed requirement |
 
 ## Errors

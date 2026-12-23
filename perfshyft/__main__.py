@@ -140,7 +140,7 @@ def _decision_text(decision: dict) -> str:
         out.append(f"  would change: {c['changes_if']}")
         if "scores" in c:
             criteria = ["score", "speed", "memory", "startup", "package_size", "correctness", "development_speed",
-                        "ecosystem", "maintainability", "concurrency"]
+                        "ecosystem", "maintainability", "concurrency", "daily"]
             rows = [[lang, *[parts[k] for k in criteria]] for lang, parts in c["scores"].items()]
             out.append(_table(["language", *criteria], rows))
             out.extend(f"  removed {lang}: {why}" for lang, why in c["removed"].items())
@@ -163,6 +163,10 @@ def _doctor_text(report: dict) -> str:
         out.append(_table(["limit", "checked", "stale", "statement"],
                           [[e["id"], e["checked"], "STALE" if e["stale"] else "-", e["statement"]]
                            for e in report["limits"]]))
+    if "daily_development" in report:
+        out.append(_table(["kind", "name", "daily development", "why"],
+                          [[group.removesuffix("s"), name, row["status"], row.get("why", "")]
+                           for group, rows in report["daily_development"].items() for name, row in rows.items()]))
     return "\n".join(out)
 
 

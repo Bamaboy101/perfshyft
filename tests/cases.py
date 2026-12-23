@@ -253,12 +253,19 @@ CASES = [
         "cross platform mobile is React Native or Flutter",
     ),
     (
-        # This Mac's Xcode 14.2 cannot build for the App Store (Xcode 26+), so a remote builder is stated.
+        # App Store builds need Xcode 26, so this build machine runs a current macOS.
         "mobile-ios-native",
-        evaluation(component("app", "mobile_app", "ios", priorities=priorities(4, 4, 4, 4, 3, 3)),
-                   builders=[MACOS_CI]),
+        evaluation(component("app", "mobile_app", "ios", priorities=priorities(4, 4, 4, 4, 3, 3)), machine=MACOS_CI),
         {"swift"},
         "an iOS only app is Swift",
+    ),
+    (
+        # macOS 12 cannot develop Swift for App Store iOS apps; Expo can, and the remote builder builds.
+        "mobile-ios-intel-mac",
+        evaluation(component("app", "mobile_app", "ios", priorities=priorities(4, 4, 4, 4, 3, 3)),
+                   builders=[MACOS_CI]),
+        {"typescript"},
+        "React Native with Expo is the choice that can be developed on this Mac",
     ),
     (
         "mobile-android-native",

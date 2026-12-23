@@ -19,7 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from . import __version__, store
-from .engine import decide, load_data, version_tuple
+from .engine import daily_table, decide, load_data, version_tuple
 
 SUPPORTED, UNSUPPORTED, FAILED = "SUPPORTED", "WORKS_UNSUPPORTED", "FAILED"
 _RANK = {SUPPORTED: 2, UNSUPPORTED: 1, FAILED: 0}
@@ -402,4 +402,5 @@ def doctor(full: bool = False, retest: bool = False, run_tests: bool = True, tod
     if full:
         report.update({k: v for k, v in details.items() if k != "xcode_version"})
         report["limits"] = [{**e, "stale": e["id"] in stale} for e in limits["limits"]]
+        report["daily_development"] = daily_table(build_machine, set(local_status()["broken"]))
     return report

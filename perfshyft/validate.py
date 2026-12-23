@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import re
 
 from .engine import load_data
 from .schema import KINDS, PRIORITIES, TARGETS
@@ -132,4 +133,17 @@ def problems(languages: dict | None = None, limits: dict | None = None) -> list[
             found.append(f"limit {ident}: needs tool and statement")
         if not _sourced({"url": entry.get("source"), "checked": entry.get("checked")}):
             found.append(f"limit {ident}: needs an https source and a checked date")
+
+    daily = {e["daily"]: e for e in limits.get("limits", []) if "daily" in e}
+    needed = {spec.get("toolchain") for spec in names.values()} - {None}
+    needed |= {"xcode-ios", "android-studio", "swift-6", *languages.get("framework_daily", {}).values()}
+    for record in sorted(needed - set(daily)):
+        found.append(f"daily development: no record for {record}")
+    for record, entry in daily.items():
+        floor = str(entry.get("daily_macos", "0"))
+        if (not entry.get("label") or not isinstance(entry.get("systems"), list)
+                or set(entry["systems"]) - {"linux", "windows"}
+                or not (floor == "no" or re.fullmatch(r"\d+(\.\d+)?", floor))):
+            found.append(f"daily development {record}: needs a label, systems (linux, windows) "
+                         "and a macOS version or 'no'")
     return found

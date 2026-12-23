@@ -1,5 +1,5 @@
 {
-  "data_version": "2026-12-24.1",
+  "data_version": "2026-12-24.2",
   "note": "Scores, weights, footprints and compatibility entries are engineering judgement, not measurements.",
   "criteria": ["speed", "memory", "startup", "package_size", "correctness", "development_speed"],
   "weights": {
@@ -33,6 +33,7 @@
       "jetpack": "jetpack-compose", "hf-transformers": "transformers", "huggingface-transformers": "transformers",
       "tensorflow2": "tensorflow", "coreml": "core-ml", "threejs": "three.js", "boto": "boto3",
       "kafka-client": "kafka", "openai-sdk": "openai", "anthropic-sdk": "anthropic", "claude": "anthropic",
+      "expo": "react-native",
       "ruby-on-rails": "rails", "vercel-ai-sdk": "ai-sdk", "llama-index": "llamaindex", "apache-spark": "spark",
       "pyspark": "spark", "apache-airflow": "airflow", "mcp-sdk": "mcp"
     },
@@ -452,7 +453,7 @@
       {"tool": "flutter", "languages": ["dart"], "kinds": ["mobile_app", "desktop_app"], "targets": ["ios", "macos_x64", "macos_arm64"]},
       {"tool": "react-native", "languages": ["typescript", "javascript"], "kinds": ["mobile_app"], "targets": ["ios"]},
       {"tool": "kotlin-multiplatform", "languages": ["kotlin"], "targets": ["ios"]},
-      {"tool": "app-store", "kinds": ["mobile_app"], "targets": ["ios"]}
+      {"tool": "app-store", "kinds": ["mobile_app", "game"], "targets": ["ios"]}
     ],
     "runs_needs": [
       {"tool": "dotnet", "languages": ["csharp"], "targets": ["macos_x64", "macos_arm64"]},
@@ -461,7 +462,7 @@
     ]
   },
   "frameworks": {
-    "react-native": {"match": ["React Native", "react-native"], "folders": {"ios": [".swift", ".m", ".mm", ".h"], "android": [".kt", ".java"]}, "files": ["index.js"]},
+    "react-native": {"match": ["React Native with Expo", "React Native", "react-native"], "folders": {"ios": [".swift", ".m", ".mm", ".h"], "android": [".kt", ".java"]}, "files": ["index.js"]},
     "flutter": {"match": ["Flutter", "Flutter desktop", "flutter"], "folders": {"ios": [".swift", ".m", ".h"], "android": [".kt", ".java"], "macos": [".swift", ".m", ".h"], "windows": [".cpp", ".cc", ".h"], "linux": [".cc", ".cpp", ".h"]}},
     "compose-multiplatform": {"match": ["Compose Multiplatform", "compose-multiplatform"], "folders": {"iosApp": [".swift"]}},
     "tauri": {"match": ["Tauri", "tauri"], "folders": {"src-tauri": [".rs"]}},
@@ -469,6 +470,14 @@
     "rails": {"match": ["Ruby on Rails", "rails"], "folders": {"app/javascript": [".js"]}},
     "laravel": {"match": ["Laravel", "laravel"], "folders": {"resources/js": [".js"]}},
     "asp.net": {"match": ["ASP.NET Core", "asp.net", "Blazor WebAssembly"], "folders": {"wwwroot": [".js"]}}
+  },
+  "framework_daily": {
+    "react native with expo": "expo", "react-native": "expo", "flutter": "flutter", "flutter web": "flutter",
+    "flutter desktop": "flutter", "flame": "flutter", "electron": "electron", "qt 6": "qt", "qt": "qt",
+    "python:qt": "pyside", "pyside6": "pyside", "gtk 4": "gtk", "tauri": "tauri", "unity": "unity",
+    "vapor": "swift-6", "jax": "jax", "tensorflow": "tensorflow", "onnxruntime": "onnxruntime",
+    "onnx runtime": "onnxruntime", "ort": "onnxruntime", "llama.cpp": "llama.cpp", "pytorch": "pytorch",
+    "libtorch": "pytorch", "pytorch or onnx runtime": "pytorch"
   },
   "kinds": {
     "browser_ui": {
@@ -596,7 +605,7 @@
           "java": {"memory": [3, "Android runtime"], "startup": [4, "native toolkit"], "package_size": [4, "native toolkit"]}
         }
       },
-      "framework": {"swift": "SwiftUI", "typescript": "React Native", "javascript": "React Native", "dart": "Flutter", "kotlin": "Compose Multiplatform", "java": "Android SDK", "csharp": ".NET MAUI"},
+      "framework": {"swift": "SwiftUI", "typescript": "React Native with Expo", "javascript": "React Native with Expo", "dart": "Flutter", "kotlin": "Compose Multiplatform", "java": "Android SDK", "csharp": ".NET MAUI"},
       "framework_by_target": {"android": {"kotlin": "Jetpack Compose"}}
     },
     "desktop_app": {

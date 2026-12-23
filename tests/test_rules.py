@@ -3,10 +3,10 @@
 import datetime as dt
 import unittest
 
-from perfshyft.engine import decide, summarize
+from perfshyft.engine import daily_table, decide, load_data, summarize
 from perfshyft.schema import EvaluationError
 
-from .cases import CASES, FOUR, LINUX, MACOS_CI, component, evaluation, priorities
+from .cases import CASES, FOUR, LINUX, MAC, MACOS_CI, WINDOWS, component, evaluation, priorities
 
 TODAY = dt.date(2026, 12, 23)
 BY_ID = {cid: ev for cid, ev, _expected, _why in CASES}
@@ -97,13 +97,24 @@ class Builders(unittest.TestCase):
         self.assertIn("unknown field 'remote_builders'", str(caught.exception))
 
     def test_ios_needs_a_builder_with_a_current_xcode(self):
-        for builders in ([], [LINUX]):
+        old = {**MACOS_CI, "os_version": "15.0", "xcode_version": "15.4"}
+        for builders in ([], [LINUX], [old]):
             result = run(evaluation(component("app", "mobile_app", "ios"), builders=builders))
-            with self.subTest(builders=len(builders)):
-                self.assertEqual(result["status"], "NO_LANGUAGE")
-                self.assertIn("needs a remote macOS builder", result["choices"][0]["build_note"])
+            with self.subTest(builders=builders):
+                self.assertEqual(result["status"], "NEEDS_CHECK")
+                self.assertIn("a cloud build service (macOS with Xcode 26+) is needed", result["choices"][0]["reason"])
+                self.assertIn("iOS needs a cloud build service", result["choices"][0]["build_note"])
+                self.assertEqual(result["allowed"], [])
         result = run(evaluation(component("app", "mobile_app", "ios"), builders=[MACOS_CI]))
-        self.assertEqual((result["status"], result["choices"][0]["language"]), ("OK", "Swift"))
+        self.assertEqual((result["status"], result["choices"][0]["language"]), ("OK", "TypeScript"))
+        current = run(evaluation(component("app", "mobile_app", "ios"), machine=MACOS_CI))
+        self.assertEqual((current["status"], current["choices"][0]["language"]), ("OK", "Swift"))
+
+    def test_an_unstated_xcode_version_is_the_fact_to_verify(self):
+        ci = {k: v for k, v in MACOS_CI.items() if k != "xcode_version"}
+        choice = first(evaluation(component("app", "mobile_app", "ios"), builders=[ci]))
+        self.assertIn("Xcode version is not stated", choice["reason"])
+        self.assertNotIn("build_note", choice)
 
     def test_mojo_never_runs_on_an_intel_mac(self):
         choice = first(evaluation(component("kernel", "compute_engine", "macos_x64")))
@@ -136,16 +147,85 @@ NO_SDKS = {**HERE, "unsupported": {"go": "go 1.27.5"},
            "installed": {"go": True, "jvm": False, "flutter": False, "android-sdk": False}}
 
 
+def booking(**project) -> dict:
+    """The booking app with project fields replaced; a None field is removed."""
+    fields = {**BOOKING["project"], **project}
+    return {**BOOKING, "project": {k: v for k, v in fields.items() if v is not None}}
+
+
+class DailyDevelopment(unittest.TestCase):
+    def test_a_remote_builder_does_not_make_a_language_developable(self):
+        windows = first(evaluation(component("app", "desktop_app", "windows_x64"), builders=[WINDOWS]))
+        self.assertEqual(windows["scores"]["csharp"]["daily"], "UNSUPPORTED")
+        self.assertNotEqual(windows["language_id"], "csharp")
+        flutter = first(evaluation(component("app", "mobile_app", ["ios", "android"], required_libraries=["flutter"]),
+                                   builders=[MACOS_CI]))
+        self.assertEqual((flutter["language"], flutter["scores"]["dart"]["daily"]), ("Dart", "UNSUPPORTED"))
+        self.assertEqual(flutter["build_note"], "daily development needs another machine (Flutter needs macOS 15+); "
+                         "build iOS and Android on the remote macOS builder (iOS needs Xcode 26+)")
+
+    def test_every_language_and_framework_has_a_daily_status(self):
+        table = daily_table(MAC)
+        data, _ = load_data()
+        self.assertEqual(set(table["languages"]), {spec["name"] for spec in data["languages"].values()})
+        known = {f for kind in data["kinds"].values() for f in kind.get("framework", {}).values()}
+        known |= {name for name, entry in data["libraries"].items() if entry.get("framework")}
+        self.assertLessEqual({f.lower() for f in known}, {f.lower() for f in table["frameworks"]})
+        status = {name: row["status"] for group in table.values() for name, row in group.items()}
+        self.assertLessEqual(set(status.values()), {"YES", "UNSUPPORTED", "UNKNOWN"})
+        self.assertEqual({n: status[n] for n in ("React Native with Expo", "Flutter", "Elixir", "Go", "Swift",
+                                                 "iOS development (Xcode 26)")},
+                         {"React Native with Expo": "YES", "Flutter": "UNSUPPORTED", "Elixir": "UNKNOWN", "Go": "YES",
+                          "Swift": "YES", "iOS development (Xcode 26)": "UNSUPPORTED"})
+        self.assertEqual([status[n] for n in ("llama.cpp", "unity", "Vapor", "jax")],
+                         ["UNKNOWN", "UNSUPPORTED", "UNSUPPORTED", "YES"])
+        self.assertEqual(daily_table(MACOS_CI)["frameworks"]["Flutter"]["status"], "YES")
+        sonoma = daily_table({**MACOS_CI, "os_version": "14.6"})  # Unity brings its own C# runtime
+        self.assertEqual((sonoma["languages"]["C#"]["status"], sonoma["frameworks"]["unity"]["status"]),
+                         ("UNSUPPORTED", "YES"))
+        self.assertEqual(daily_table(MAC, {"node"})["frameworks"]["React Native with Expo"]["status"], "UNSUPPORTED")
+
+    def test_the_best_developable_language_beats_a_higher_score_that_is_not(self):
+        app = first(BOOKING)
+        self.assertEqual((app["language"], app["runner_up"], app["framework"].split(";")[0]),
+                         ("TypeScript", "Dart", "React Native with Expo"))
+        self.assertGreater(app["scores"]["dart"]["score"], app["scores"]["typescript"]["score"])
+        self.assertIn("Dart scores higher, but its daily development is unsupported on macOS 12.7.6 "
+                      "(Flutter needs macOS 15+)", app["reason"])
+
+    def test_the_answer_follows_the_build_machine_not_one_language(self):
+        app = first(booking(build_machine=MACOS_CI))
+        self.assertEqual((app["language"], app["runner_up"]), ("Dart", "TypeScript"))
+        self.assertNotIn("scores higher, but", app["reason"])
+
+    def test_without_a_developable_choice_the_best_score_is_kept_and_said(self):
+        app = first(evaluation(component("app", "desktop_app", "macos_x64", required_libraries=["electron"])))
+        self.assertEqual(app["language_id"], next(iter(app["scores"])))
+        self.assertEqual(app["build_note"], "daily development needs another machine (Electron needs macOS 13+)")
+
+    def test_an_ios_app_without_a_builder_needs_a_cloud_build_service(self):
+        result = run(booking(remote_builders=None))
+        app, api = result["choices"]
+        self.assertEqual((result["status"], app["language"], api["language"]), ("NEEDS_CHECK", None, "Go"))
+        self.assertIn("a cloud build service (macOS with Xcode 26+) is needed", app["reason"])
+        self.assertIn("iOS needs a cloud build service (macOS with Xcode 26+)", app["build_note"])
+        self.assertEqual(app["verify"][0]["language"], "TypeScript")
+
+
 class BuildNotes(unittest.TestCase):
     def notes(self, ev, **kwargs) -> list:
         return [c.get("build_note") for c in summarize(run(ev, **kwargs))["components"]]
 
-    def test_missing_tools_unconfirmed_macos_and_remote_builder_are_named(self):
+    def test_ios_testing_remote_builder_and_unconfirmed_go_are_named(self):
         app, api = self.notes(BOOKING, local=NO_SDKS)
-        for part in ("not installed: Flutter, JDK, Android SDK", "not confirmed on macOS 12.7.6: Flutter (needs "
-                     "macOS 15+), JDK (needs macOS 13+)", "build iOS and Android on the remote macOS builder"):
-            self.assertIn(part, app)
-        self.assertEqual(api, "not confirmed on macOS 12.7.6: go 1.27.5 (WORKS_UNSUPPORTED)")
+        self.assertEqual(app, "testing on iOS needs an iPhone and an Apple Developer account (no iOS Simulator on "
+                         "macOS 12.7.6); build iOS and Android on the remote macOS builder (iOS needs Xcode 26+)")
+        self.assertEqual(api, "not confirmed on macOS 12.7.6: go 1.27.5 (WORKS_UNSUPPORTED; Go 1.26 is supported)")
+
+    def test_missing_android_tools_are_named(self):
+        android = evaluation(component("app", "mobile_app", "android", priorities=priorities(3, 3, 3, 3, 3, 4)))
+        self.assertEqual(first(android)["language"], "Kotlin")
+        self.assertEqual(self.notes(android, local=NO_SDKS), ["not installed: JDK, Android SDK"])
 
     def test_a_missing_tool_names_the_last_version_for_this_macos(self):
         api = self.notes(BOOKING, local={**HERE, "installed": {"go": False}})[1]
@@ -157,17 +237,19 @@ class BuildNotes(unittest.TestCase):
         booking = {**BOOKING, "project": {**BOOKING["project"], "build_machine": ready}}
         self.assertEqual(self.notes(booking), [None, None])
 
-    def test_an_app_that_cannot_build_here_names_only_the_remote_builder(self):
-        ios = evaluation(component("app", "mobile_app", "ios"), builders=[MACOS_CI])
+    def test_a_required_language_that_cannot_be_developed_here_says_so(self):
+        ios = evaluation(component("app", "mobile_app", "ios", required_language="swift"), builders=[MACOS_CI])
         self.assertEqual(self.notes(ios, local=NO_SDKS),
-                         ["build iOS on the remote macOS builder (iOS needs Xcode 26+)"])
+                         ["daily development needs another machine (iOS development (Xcode 26) needs macOS 15.6+); "
+                          "build iOS on the remote macOS builder (iOS needs Xcode 26+)"])
 
     def test_rattle_builds_on_the_remote_linux_builder(self):
         selected = [choice for _, ev, _, _ in CASES for choice in run(ev)["choices"]
                     if choice["rattle"]["status"] == "SELECTED"]
         self.assertTrue(selected)
         for choice in selected:
-            self.assertEqual(choice["build_note"], "build linux_x64 on the remote Linux builder")
+            self.assertEqual(choice["build_note"], "daily development needs another machine (Rattle does not run on "
+                             "macOS); build linux_x64 on the remote Linux builder")
 
 
 def record(project: int, language: str = "rust", bad: bool = True, kind: str = "cli_or_helper",

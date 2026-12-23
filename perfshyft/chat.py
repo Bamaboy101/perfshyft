@@ -87,7 +87,8 @@ def body() -> str:
         "## 2. Remove languages, and say why",
         "",
         "- cannot run on the target, or cannot be built on the build machine or a stated remote builder "
-        "(Apple targets build only on macOS);",
+        "(Apple targets build only on macOS; an iOS app without a macOS builder is not removed for that: answer "
+        "NEEDS_CHECK and say a cloud build service with macOS and Xcode 26+ is needed);",
         "- lacks a required library or platform feature;",
         "- its floor below exceeds " + ", ".join(f"{field} ({unit})" for field, _, unit in LIMITS) + ";",
         "- anything not stated here is UNKNOWN: never choose an UNKNOWN language while a confirmed one passes; "
@@ -105,6 +106,13 @@ def body() -> str:
         "few languages as practical. Keep a language the user requires (USER_REQUIRED) and state any serious "
         "conflict once. In an existing project keep its languages, evaluate only new components and never start "
         "a rewrite. Scores are engineering judgement, not measurements or probabilities.",
+        "",
+        "Daily development is a separate check from final building: a remote builder or cloud build service covers "
+        "final building and signing only. Mark each choice YES, UNSUPPORTED or UNKNOWN for daily development on the "
+        "build machine, from the \"Daily development\" limits below (anything not stated is UNKNOWN). If the highest "
+        "score is not YES and another language that passes is YES, choose the best YES one and show the higher "
+        "scoring one as runner up, with the reason. If none is YES, keep the best score and say that daily "
+        "development needs another machine. Never fix the answer to one language.",
         "",
         "## Languages",
         "",
