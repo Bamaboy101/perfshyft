@@ -1,0 +1,330 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PerfShyft evaluation",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project",
+    "components"
+  ],
+  "properties": {
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "summary",
+        "stage",
+        "build_machine",
+        "existing_languages"
+      ],
+      "properties": {
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "description": "what is being built"
+        },
+        "stage": {
+          "type": "string",
+          "enum": [
+            "idea",
+            "planning",
+            "coding"
+          ]
+        },
+        "build_machine": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "os",
+            "os_version",
+            "arch"
+          ],
+          "properties": {
+            "os": {
+              "type": "string",
+              "enum": [
+                "macos",
+                "linux",
+                "windows"
+              ]
+            },
+            "os_version": {
+              "type": "string",
+              "minLength": 1,
+              "description": "e.g. 12.7.6"
+            },
+            "arch": {
+              "type": "string",
+              "enum": [
+                "x86_64",
+                "arm64"
+              ]
+            },
+            "xcode_version": {
+              "type": "string",
+              "minLength": 1,
+              "description": "installed Xcode version, macOS only"
+            },
+            "toolchains": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": "installed language toolchains, e.g. rust, go; perfshyft doctor lists them"
+            },
+            "remote_builders": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "os",
+                  "os_version",
+                  "arch"
+                ],
+                "properties": {
+                  "os": {
+                    "type": "string",
+                    "enum": [
+                      "macos",
+                      "linux",
+                      "windows"
+                    ]
+                  },
+                  "os_version": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "e.g. 12.7.6"
+                  },
+                  "arch": {
+                    "type": "string",
+                    "enum": [
+                      "x86_64",
+                      "arm64"
+                    ]
+                  },
+                  "xcode_version": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "installed Xcode version, macOS only"
+                  },
+                  "toolchains": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "description": "installed language toolchains, e.g. rust, go; perfshyft doctor lists them"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "existing_languages": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "languages already in the project; [] for a new project"
+        }
+      }
+    },
+    "components": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "kind",
+          "target",
+          "main_operation",
+          "data_scale",
+          "concurrency",
+          "priorities",
+          "offline",
+          "required_libraries",
+          "required_platform_features",
+          "assumptions"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "short unique name"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "browser_ui",
+              "mobile_app",
+              "desktop_app",
+              "api_service",
+              "database_app",
+              "realtime_service",
+              "compute_engine",
+              "model_training",
+              "model_inference",
+              "cli_or_helper",
+              "automation",
+              "embedded"
+            ]
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "macos_x64",
+                  "macos_arm64",
+                  "linux_x64",
+                  "linux_arm64",
+                  "windows_x64",
+                  "browser",
+                  "ios",
+                  "android",
+                  "cloud_gpu"
+                ]
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "macos_x64",
+                    "macos_arm64",
+                    "linux_x64",
+                    "linux_arm64",
+                    "windows_x64",
+                    "browser",
+                    "ios",
+                    "android",
+                    "cloud_gpu"
+                  ]
+                },
+                "minItems": 1
+              }
+            ],
+            "description": "where it runs; a list for one code base on several platforms"
+          },
+          "target_os_version": {
+            "type": "string",
+            "minLength": 1,
+            "description": "only when it matters"
+          },
+          "main_operation": {
+            "type": "string",
+            "minLength": 1,
+            "description": "the main thing it does"
+          },
+          "data_scale": {
+            "type": "string",
+            "enum": [
+              "small",
+              "medium",
+              "large"
+            ]
+          },
+          "concurrency": {
+            "type": "string",
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ]
+          },
+          "priorities": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "speed",
+              "memory",
+              "startup",
+              "package_size",
+              "correctness",
+              "development_speed"
+            ],
+            "properties": {
+              "speed": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 5
+              },
+              "memory": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 5
+              },
+              "startup": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 5
+              },
+              "package_size": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 5
+              },
+              "correctness": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 5
+              },
+              "development_speed": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 5
+              }
+            },
+            "description": "0 = irrelevant, 5 = critical"
+          },
+          "offline": {
+            "type": "boolean"
+          },
+          "required_libraries": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "libraries it must use; include a native library that does the heavy work"
+          },
+          "required_platform_features": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "e.g. file_watching, menu_bar, gui, gpu, camera, no_gc"
+          },
+          "assumptions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "everything you inferred rather than were told"
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "description": "component directory relative to the project root, e.g. web"
+          },
+          "required_language": {
+            "type": "string",
+            "minLength": 1,
+            "description": "only a language the user explicitly requires"
+          },
+          "experimental": {
+            "type": "boolean",
+            "description": "true only if the user explicitly wants an experimental build"
+          }
+        }
+      },
+      "description": "code components; [] only if no code is needed"
+    }
+  }
+}

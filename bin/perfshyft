@@ -1,0 +1,25 @@
+#!/bin/sh
+# PerfShyft launcher: follow symlinks to this repository and run with Python 3.10 or newer.
+self=$0
+while [ -h "$self" ]; do
+  dir=$(CDPATH= cd -- "$(dirname -- "$self")" && pwd -P)
+  self=$(readlink "$self")
+  case $self in /*) ;; *) self=$dir/$self ;; esac
+done
+root=$(CDPATH= cd -- "$(dirname -- "$self")/.." && pwd -P)
+
+py=
+for candidate in "${PERFSHYFT_PYTHON:-}" python3.15 python3.14 python3.13 python3.12 python3.11 python3.10; do
+  if [ -n "$candidate" ] && command -v "$candidate" >/dev/null 2>&1; then
+    py=$candidate
+    break
+  fi
+done
+if [ -z "$py" ] && python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))' >/dev/null 2>&1; then
+  py=python3
+fi
+if [ -z "$py" ]; then
+  echo "perfshyft: Python 3.10 or newer is required and was not found" >&2
+  exit 1
+fi
+exec "$py" -c 'import sys; sys.path[0] = sys.argv.pop(1); from perfshyft.__main__ import main; sys.exit(main(sys.argv[1:]))' "$root" "$@"

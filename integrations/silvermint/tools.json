@@ -1,0 +1,87 @@
+[
+  {
+    "name": "perfshyft_schema",
+    "description": "The typed evaluation to fill in before choosing a language.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "perfshyft_decide",
+    "description": "Choose a language per component from an evaluation. Short result by default; full=true adds all scores, removed languages and allowed file extensions (needed to save or check).",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "evaluation"
+      ],
+      "properties": {
+        "evaluation": {
+          "type": "object",
+          "description": "matches the perfshyft_schema result"
+        },
+        "full": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "perfshyft_check",
+    "description": "Whether a proposed source file path is allowed by a full decision.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "decision",
+        "path"
+      ],
+      "properties": {
+        "decision": {
+          "type": "object",
+          "description": "full decision or saved perfshyft.decision.json"
+        },
+        "path": {
+          "type": "string",
+          "description": "path relative to the project root"
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "perfshyft_doctor",
+    "description": "This machine, installed tools and version limits.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  }
+]

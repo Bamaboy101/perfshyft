@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "perfshyft"
+version = "0.3.0"
+description = "A language decision layer for coding LLMs."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "bamaboy101" }]
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+perfshyft = "perfshyft.__main__:main"
+
+[tool.setuptools]
+packages = ["perfshyft"]
+
+[tool.setuptools.package-data]
+perfshyft = ["data/*.json"]

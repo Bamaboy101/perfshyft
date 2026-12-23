@@ -1,0 +1,819 @@
+{
+  "data_version": "2026-12-23.1",
+  "note": "Scores, weights and compatibility entries are engineering judgement, not measurements.",
+  "criteria": ["speed", "memory", "startup", "package_size", "correctness", "development_speed"],
+  "weights": {
+    "maintainability": [3, "long term upkeep matters on every project"],
+    "concurrency": {
+      "low": [0, "concurrency does not drive the choice"],
+      "medium": [2, "some parallel work"],
+      "high": [5, "concurrency is a main requirement"]
+    },
+    "large_data": {
+      "speed": [1, "large data rewards faster inner loops"],
+      "memory": [1, "large data rewards compact memory"]
+    },
+    "close_margin": [0.05, "top two within 5 percent are treated as equal"]
+  },
+  "aliases": {
+    "languages": {
+      "py": "python", "python3": "python", "ts": "typescript", "js": "javascript", "node": "javascript",
+      "nodejs": "javascript", "golang": "go", "c++": "cpp", "cplusplus": "cpp", "c#": "csharp",
+      "c-sharp": "csharp", "objc": "objective-c", "rettle": "rattle", "shell": "bash", "sh": "bash", "zsh": "bash"
+    },
+    "libraries": {
+      "torch": "pytorch", "sklearn": "scikit-learn", "postgres": "postgresql", "sqlite3": "sqlite",
+      "reactjs": "react", "react.js": "react", "vue.js": "vue", "vuejs": "vue", "nextjs": "next.js",
+      "rn": "react-native", "swift-ui": "swiftui", "llamacpp": "llama.cpp", "llama-cpp": "llama.cpp",
+      "onnx-runtime": "onnxruntime", "spring-boot": "spring", "aspnet": "asp.net", "asp.net-core": "asp.net",
+      "jetpack": "jetpack-compose", "hf-transformers": "transformers", "huggingface-transformers": "transformers",
+      "tensorflow2": "tensorflow", "coreml": "core-ml", "threejs": "three.js", "boto": "boto3",
+      "kafka-client": "kafka", "openai-sdk": "openai", "anthropic-sdk": "anthropic", "claude": "anthropic"
+    },
+    "features": {
+      "filesystem-events": "file_watching", "file-system-events": "file_watching", "fsevents": "file_watching",
+      "file-watching": "file_watching", "file-watcher": "file_watching", "folder-watching": "file_watching",
+      "background-service": "background_service", "daemon": "background_service", "launchd": "background_service",
+      "launch-agent": "background_service", "always-running": "background_service", "service": "background_service",
+      "menu-bar": "menu_bar", "menubar": "menu_bar", "status-item": "menu_bar", "system-tray": "system_tray",
+      "tray": "system_tray", "desktop-notifications": "notifications", "local-notifications": "notifications",
+      "nvidia-gpu": "cuda", "cuda": "cuda", "gpu": "gpu", "sockets": "networking", "tcp": "networking",
+      "udp": "networking", "network": "networking", "http": "http_server", "http-server": "http_server",
+      "web-server": "http_server", "websocket": "websockets", "push-notifications": "push_notifications",
+      "ble": "bluetooth", "secure-storage": "keychain", "hotkeys": "global_hotkeys", "global-hotkeys": "global_hotkeys",
+      "multithreading": "threads", "parallelism": "threads", "no-gc": "no_gc", "real-time": "no_gc",
+      "hard-real-time": "no_gc", "deterministic-latency": "no_gc", "wasm": "webassembly", "i2c": "gpio",
+      "spi": "gpio", "window": "gui", "desktop-ui": "gui", "graphical-ui": "gui", "filesystem": "file_io",
+      "file-io": "file_io", "files": "file_io", "subprocess": "process", "process-control": "process",
+      "io-uring": "io_uring", "database-drivers": "database_drivers", "database": "database_drivers",
+      "home-screen-widgets": "widgets", "vectorization": "simd"
+    }
+  },
+  "supporting": {
+    "sql": {"name": "SQL", "extensions": [".sql"]},
+    "bash": {"name": "Bash", "extensions": [".sh", ".bash", ".zsh"]},
+    "html": {"name": "HTML", "extensions": [".html", ".htm"]},
+    "css": {"name": "CSS", "extensions": [".css", ".scss", ".sass", ".less"]}
+  },
+  "other_source": {
+    "ruby": [".rb", ".rake"], "php": [".php"], "perl": [".pl", ".pm"], "lua": [".lua"], "scala": [".scala", ".sc"],
+    "r": [".r"], "haskell": [".hs"], "ocaml": [".ml", ".mli"], "nim": [".nim"], "crystal": [".cr"],
+    "fortran": [".f90", ".f95", ".f03", ".f08"], "objective-c": [".m", ".mm"], "fsharp": [".fs", ".fsx"],
+    "clojure": [".clj", ".cljs", ".cljc"], "erlang": [".erl", ".hrl"], "groovy": [".groovy"],
+    "visual-basic": [".vb"], "solidity": [".sol"], "assembly": [".asm", ".s"], "mojo": [".mojo"],
+    "gleam": [".gleam"], "powershell": [".ps1", ".psm1"], "coffeescript": [".coffee"], "elm": [".elm"]
+  },
+  "config_patterns": [
+    "*.config.js", "*.config.cjs", "*.config.mjs", "*.config.ts", "*.config.mts", "*.config.cts",
+    ".*rc.js", ".*rc.cjs", ".*rc.mjs", "*.gradle", "*.gradle.kts", "gulpfile.js", "gruntfile.js"
+  ],
+  "languages": {
+    "python": {
+      "name": "Python", "toolchain": "python", "extensions": [".py", ".pyi", ".pyw", ".ipynb"],
+      "scores": {
+        "speed": [1, "interpreted; CPU bound code is slow without native libraries"],
+        "memory": [2, "interpreter and object overhead"],
+        "startup": [2, "interpreter start plus imports"],
+        "package_size": [1, "needs an interpreter and dependencies"],
+        "correctness": [2, "dynamic typing; type hints are optional"],
+        "development_speed": [5, "fastest to write and change"],
+        "maintainability": [3, "readable, large code bases need discipline"],
+        "concurrency": [2, "GIL limits CPU parallelism; asyncio covers IO"]
+      },
+      "targets": {"yes": ["macos_x64", "macos_arm64", "linux_x64", "linux_arm64", "windows_x64", "cloud_gpu", "browser", "ios", "android"]},
+      "runtime": {"macos": "CPython 3.12", "linux": "CPython 3.14", "windows": "CPython 3.14", "cloud_gpu": "CPython 3.12 on a Linux CUDA GPU", "browser": "Pyodide", "ios": "CPython 3.14 (BeeWare)", "android": "CPython 3.14"}
+    },
+    "typescript": {
+      "name": "TypeScript", "toolchain": "node", "extensions": [".ts", ".tsx", ".mts", ".cts", ".vue", ".svelte", ".astro"],
+      "scores": {
+        "speed": [3, "JIT compiled; good for IO work"],
+        "memory": [2, "V8 heap is heavier than native code"],
+        "startup": [3, "Node starts quickly; bundles add time"],
+        "package_size": [2, "needs a JavaScript runtime outside the browser"],
+        "correctness": [3, "static types catch many errors; erased at run time"],
+        "development_speed": [5, "fast iteration with types"],
+        "maintainability": [4, "types and tooling scale to large code"],
+        "concurrency": [3, "single threaded event loop; good for IO"]
+      },
+      "targets": {"yes": ["macos_x64", "macos_arm64", "linux_x64", "linux_arm64", "windows_x64", "cloud_gpu", "browser", "ios", "android"]},
+      "runtime": {"macos": "Node.js {node}", "linux": "Node.js {node}", "windows": "Node.js {node}", "cloud_gpu": "Node.js {node}", "browser": "compiled to JavaScript (Node.js {node_build} tooling)", "ios": "React Native (Hermes)", "android": "React Native (Hermes)"}
+    },
+    "javascript": {
+      "name": "JavaScript", "toolchain": "node", "extensions": [".js", ".jsx", ".mjs", ".cjs", ".vue", ".svelte", ".astro"],
+      "scores": {
+        "speed": [3, "JIT compiled; good for IO work"],
+        "memory": [2, "V8 heap is heavier than native code"],
+        "startup": [3, "Node starts quickly; bundles add time"],
+        "package_size": [2, "needs a JavaScript runtime outside the browser"],
+        "correctness": [1, "no static types"],
+        "development_speed": [5, "no build step needed"],
+        "maintainability": [2, "large untyped code is hard to change safely"],
+        "concurrency": [3, "single threaded event loop; good for IO"]
+      },
+      "targets": {"yes": ["macos_x64", "macos_arm64", "linux_x64", "linux_arm64", "windows_x64", "cloud_gpu", "browser", "ios", "android"]},
+      "runtime": {"macos": "Node.js {node}", "linux": "Node.js {node}", "windows": "Node.js {node}", "cloud_gpu": "Node.js {node}", "browser": "native JavaScript (Node.js {node_build} tooling)", "ios": "React Native (Hermes)", "android": "React Native (Hermes)"}
+    },
+    "go": {
+      "name": "Go", "toolchain": "go", "extensions": [".go"],
+      "scores": {
+        "speed": [4, "compiled, close to native"],
+        "memory": [4, "small runtime with garbage collection"],
+        "startup": [5, "static binary starts instantly"],
+        "package_size": [4, "single static binary of a few MB"],
+        "correctness": [3, "simple static types; nil and no sum types"],
+        "development_speed": [4, "quick to learn and build"],
+        "maintainability": [5, "small language with uniform tooling"],
+        "concurrency": [5, "goroutines and channels"]
+      },
+      "targets": {"yes": ["macos_x64", "macos_arm64", "linux_x64", "linux_arm64", "windows_x64", "cloud_gpu", "browser", "ios", "android"]},
+      "runtime": {"macos": "Go {go}", "linux": "Go {go}", "windows": "Go {go}", "cloud_gpu": "Go {go}", "browser": "Go {go} to WebAssembly", "ios": "Go {go} with gomobile", "android": "Go {go} with gomobile"}
+    },
+    "rust": {
+      "name": "Rust", "toolchain": "rust", "extensions": [".rs"],
+      "scores": {
+        "speed": [5, "native code without a garbage collector"],
+        "memory": [5, "precise ownership, no garbage collector"],
+        "startup": [5, "native binary with no runtime"],
+        "package_size": [5, "small static binaries with release settings"],
+        "correctness": [5, "ownership and strong types rule out whole bug classes"],
+        "development_speed": [2, "borrow checker and compile times slow iteration"],
+        "maintainability": [4, "strong types make refactoring safe"],
+        "concurrency": [5, "async and threads without data races"]
+      },
+      "targets": {"yes": ["macos_x64", "macos_arm64", "linux_x64", "linux_arm64", "windows_x64", "cloud_gpu", "browser", "ios", "android"]},
+      "cross": {"windows_x64": {"macos": "unknown: needs a mingw-w64 cross linker"}},
+      "runtime": {"macos": "Rust stable", "linux": "Rust stable", "windows": "Rust stable", "cloud_gpu": "Rust stable", "browser": "Rust stable to wasm32", "ios": "Rust stable", "android": "Rust stable with the Android NDK"}
+    },
+    "c": {
+      "name": "C", "toolchain": "clang", "extensions": [".c", ".h"],
+      "scores": {
+        "speed": [5, "native code"],
+        "memory": [5, "full control of memory"],
+        "startup": [5, "no runtime"],
+        "package_size": [5, "very small binaries"],
+        "correctness": [1, "manual memory management"],
+        "development_speed": [1, "slow and careful work"],
+        "maintainability": [2, "errors are easy to introduce in changes"],
+        "concurrency": [2, "raw threads only"]
+      },
+      "targets": {"yes": ["macos_x64", "macos_arm64", "linux_x64", "linux_arm64", "windows_x64", "cloud_gpu", "browser", "ios", "android"]},
+      "cross": {"linux_x64": {"macos": "no: needs a Linux build host or cross toolchain"}, "linux_arm64": {"macos": "no: needs a Linux build host or cross toolchain"}, "windows_x64": {"macos": "no: needs a Windows build host or mingw-w64", "linux": "unknown: needs mingw-w64"}},
+      "runtime": {"macos": "Apple clang {clang} (Xcode {xcode})", "linux": "GCC or Clang", "windows": "MSVC or Clang", "cloud_gpu": "GCC or Clang", "browser": "Emscripten", "ios": "Apple clang {clang} (Xcode {xcode})", "android": "Android NDK"}
+    },
+    "cpp": {
+      "name": "C++", "toolchain": "clang", "extensions": [".cpp", ".cc", ".cxx", ".c++", ".hpp", ".hh", ".hxx", ".h"],
+      "scores": {
+        "speed": [5, "native code"],
+        "memory": [4, "native, heavier templates and libraries"],
+        "startup": [5, "no runtime"],
+        "package_size": [4, "small to moderate binaries"],
+        "correctness": [2, "memory safety is left to the programmer"],
+        "development_speed": [2, "large language and slow builds"],
+        "maintainability": [2, "many dialects and footguns"],
+        "concurrency": [3, "threads and libraries; data races possible"]
+      },
+      "targets": {"yes": ["macos_x64", "macos_arm64", "linux_x64", "linux_arm64", "windows_x64", "cloud_gpu", "browser", "ios", "android"]},
+      "cross": {"linux_x64": {"macos": "no: needs a Linux build host or cross toolchain"}, "linux_arm64": {"macos": "no: needs a Linux build host or cross toolchain"}, "windows_x64": {"macos": "no: needs a Windows build host or mingw-w64", "linux": "unknown: needs mingw-w64"}},
+      "runtime": {"macos": "Apple clang {clang} (Xcode {xcode}), C++20", "linux": "GCC or Clang, C++20", "windows": "MSVC or Clang, C++20", "cloud_gpu": "GCC or Clang with CUDA", "browser": "Emscripten", "ios": "Apple clang {clang} (Xcode {xcode})", "android": "Android NDK"}
+    },
+    "zig": {
+      "name": "Zig", "toolchain": "zig", "extensions": [".zig"],
+      "scores": {
+        "speed": [5, "native code"],
+        "memory": [5, "explicit allocators"],
+        "startup": [5, "no runtime"],
+        "package_size": [5, "very small binaries"],
+        "correctness": [3, "safety checks in safe builds; manual memory"],
+        "development_speed": [2, "young tooling and libraries"],
+        "maintainability": [2, "pre 1.0; the language still changes"],
+        "concurrency": [3, "threads and a new IO interface"]
+      },
+      "targets": {"yes": ["macos_x64", "macos_arm64", "linux_x64", "linux_arm64", "windows_x64", "cloud_gpu", "browser"]},
+      "runtime": {"macos": "Zig (current stable)", "linux": "Zig (current stable)", "windows": "Zig (current stable)", "cloud_gpu": "Zig (current stable)", "browser": "Zig to WebAssembly", "ios": "Zig", "android": "Zig"}
+    },
+    "swift": {
+      "name": "Swift", "toolchain": "swift", "provides": ["clang"], "extensions": [".swift"],
+      "scores": {
+        "speed": [4, "native code with reference counting"],
+        "memory": [4, "no tracing garbage collector"],
+        "startup": [4, "native binary"],
+        "package_size": [4, "runtime ships with Apple systems"],
+        "correctness": [4, "optionals and strong types"],
+        "development_speed": [3, "pleasant language, slower builds"],
+        "maintainability": [4, "strong types and good tooling on Apple"],
+        "concurrency": [4, "async await and actors"]
+      },
+      "targets": {"yes": ["macos_x64", "macos_arm64", "linux_x64", "linux_arm64", "windows_x64", "cloud_gpu", "ios"]},
+      "cross": {"linux_x64": {"macos": "no: needs a Linux builder"}, "linux_arm64": {"macos": "no: needs a Linux builder"}, "windows_x64": {"macos": "no: needs a Windows builder", "linux": "no: needs a Windows builder"}},
+      "runtime": {"macos": "Swift {swift} (Xcode {xcode})", "linux": "Swift 6 toolchain", "windows": "Swift 6 toolchain", "cloud_gpu": "Swift 6 toolchain", "ios": "Swift {swift} (Xcode {xcode})", "android": "Swift SDK for Android", "browser": "SwiftWasm"}
+    },
+    "kotlin": {
+      "name": "Kotlin", "toolchain": "jvm", "extensions": [".kt", ".kts"],
+      "scores": {
+        "speed": [4, "JIT compiled JVM code"],
+        "memory": [2, "JVM heap"],
+        "startup": [2, "JVM warm up"],
+        "package_size": [2, "needs a JVM or a large native image"],
+        "correctness": [4, "null safety and strong types"],
+        "development_speed": [4, "concise with good IDE support"],
+        "maintainability": [4, "modern, well tooled"],
+        "concurrency": [4, "coroutines"]
+      },
+      "targets": {"yes": ["macos_x64", "macos_arm64", "linux_x64", "linux_arm64", "windows_x64", "cloud_gpu", "android", "ios", "browser"]},
+      "runtime": {"macos": "Kotlin on JDK 21 LTS", "linux": "Kotlin on JDK 21 LTS", "windows": "Kotlin on JDK 21 LTS", "cloud_gpu": "Kotlin on JDK 21 LTS", "android": "Kotlin with the Android Gradle plugin", "ios": "Kotlin Multiplatform (Xcode 26+)", "browser": "Kotlin/Wasm"}
+    },
+    "java": {
+      "name": "Java", "toolchain": "jvm", "extensions": [".java"],
+      "scores": {
+        "speed": [4, "JIT compiled JVM code"],
+        "memory": [2, "JVM heap"],
+        "startup": [2, "JVM warm up"],
+        "package_size": [2, "needs a JVM or a large native image"],
+        "correctness": [3, "static types with null errors"],
+        "development_speed": [3, "verbose but well supported"],
+        "maintainability": [4, "stable and well tooled"],
+        "concurrency": [4, "virtual threads"]
+      },
+      "targets": {"yes": ["macos_x64", "macos_arm64", "linux_x64", "linux_arm64", "windows_x64", "cloud_gpu", "android"], "no": {"ios": "no Java runtime on iOS"}},
+      "runtime": {"macos": "JDK 21 LTS", "linux": "JDK 21 LTS", "windows": "JDK 21 LTS", "cloud_gpu": "JDK 21 LTS", "android": "Android Gradle plugin with JDK 17+"}
+    },
+    "csharp": {
+      "name": "C#", "toolchain": "dotnet", "extensions": [".cs", ".csx", ".razor", ".cshtml"],
+      "scores": {
+        "speed": [4, "JIT or AOT compiled"],
+        "memory": [3, "managed heap, value types help"],
+        "startup": [3, "runtime start; native AOT improves it"],
+        "package_size": [3, "runtime needed unless AOT"],
+        "correctness": [4, "strong types and nullable checks"],
+        "development_speed": [4, "productive language and tools"],
+        "maintainability": [4, "well tooled and consistent"],
+        "concurrency": [4, "async await and channels"]
+      },
+      "targets": {"yes": ["macos_x64", "macos_arm64", "linux_x64", "linux_arm64", "windows_x64", "cloud_gpu", "browser", "ios", "android"]},
+      "runtime": {"macos": ".NET 10 LTS", "linux": ".NET 10 LTS", "windows": ".NET 10 LTS", "cloud_gpu": ".NET 10 LTS", "browser": ".NET 10 Blazor WebAssembly", "ios": ".NET 10 MAUI", "android": ".NET 10 MAUI"}
+    },
+    "dart": {
+      "name": "Dart", "toolchain": "dart", "extensions": [".dart"],
+      "scores": {
+        "speed": [4, "ahead of time compiled"],
+        "memory": [3, "managed heap"],
+        "startup": [4, "AOT starts quickly"],
+        "package_size": [3, "small runtime; Flutter adds its engine"],
+        "correctness": [4, "sound null safety"],
+        "development_speed": [4, "hot reload with Flutter"],
+        "maintainability": [4, "consistent tooling"],
+        "concurrency": [3, "isolates"]
+      },
+      "targets": {"yes": ["macos_x64", "macos_arm64", "linux_x64", "linux_arm64", "windows_x64", "cloud_gpu", "browser", "ios", "android"]},
+      "cross": {"linux_x64": {"macos": "unknown: cross compiling from macOS needs a recent Dart SDK"}, "linux_arm64": {"macos": "unknown: cross compiling from macOS needs a recent Dart SDK"}, "windows_x64": {"macos": "no: needs a Windows builder", "linux": "no: needs a Windows builder"}},
+      "runtime": {"macos": "Dart 3 (Flutter stable)", "linux": "Dart 3 (Flutter stable)", "windows": "Dart 3 (Flutter stable)", "cloud_gpu": "Dart 3", "browser": "Dart 3 compiled for the web", "ios": "Flutter stable (Dart 3)", "android": "Flutter stable (Dart 3)"}
+    },
+    "elixir": {
+      "name": "Elixir", "toolchain": "beam", "extensions": [".ex", ".exs", ".heex"],
+      "scores": {
+        "speed": [2, "bytecode VM, not for heavy computation"],
+        "memory": [3, "light processes"],
+        "startup": [2, "VM boot"],
+        "package_size": [2, "release includes the BEAM"],
+        "correctness": [3, "immutable data, dynamic types"],
+        "development_speed": [4, "productive with Phoenix"],
+        "maintainability": [4, "supervision trees and clear style"],
+        "concurrency": [5, "BEAM processes and supervision"]
+      },
+      "targets": {"yes": ["macos_x64", "macos_arm64", "linux_x64", "linux_arm64", "windows_x64", "cloud_gpu"]},
+      "cross": {"linux_x64": {"macos": "no: releases are built on the target system"}, "linux_arm64": {"macos": "no: releases are built on the target system"}, "windows_x64": {"macos": "no: releases are built on the target system", "linux": "no: releases are built on the target system"}},
+      "runtime": {"macos": "Elixir on Erlang/OTP (current stable)", "linux": "Elixir on Erlang/OTP (current stable)", "windows": "Elixir on Erlang/OTP (current stable)", "cloud_gpu": "Elixir on Erlang/OTP (current stable)"}
+    },
+    "julia": {
+      "name": "Julia", "toolchain": "julia", "extensions": [".jl"],
+      "scores": {
+        "speed": [4, "native code after compilation"],
+        "memory": [2, "large runtime and compiler"],
+        "startup": [1, "compilation latency"],
+        "package_size": [1, "ships a large runtime"],
+        "correctness": [3, "dynamic with optional types"],
+        "development_speed": [3, "quick for numerical work"],
+        "maintainability": [3, "smaller tooling ecosystem"],
+        "concurrency": [3, "tasks and threads"]
+      },
+      "targets": {"yes": ["macos_x64", "macos_arm64", "linux_x64", "linux_arm64", "windows_x64", "cloud_gpu"], "no": {"ios": "Julia does not support iOS"}},
+      "runtime": {"macos": "Julia 1.13", "linux": "Julia 1.13", "windows": "Julia 1.13", "cloud_gpu": "Julia 1.13 on a Linux CUDA GPU"}
+    },
+    "rattle": {
+      "name": "Rattle", "toolchain": "rattle", "extensions": [".rt"],
+      "scores": {
+        "speed": [4, "claims parity with LLVM; unverified here"],
+        "memory": [5, "Rust like ownership"],
+        "startup": [5, "native static binary"],
+        "package_size": [5, "native static binary"],
+        "correctness": [5, "contracts and proofs checked down to the executable"],
+        "development_speed": [1, "proofs and a young toolchain"],
+        "maintainability": [1, "unmaintained research preview"],
+        "concurrency": [3, "threads in its standard library"]
+      },
+      "targets": {"yes": ["linux_x64"], "no": {"macos_x64": "Rattle targets x86-64 Linux only", "macos_arm64": "Rattle targets x86-64 Linux only", "linux_arm64": "Rattle targets x86-64 Linux only", "windows_x64": "Rattle targets x86-64 Linux only", "browser": "Rattle targets x86-64 Linux only", "ios": "Rattle targets x86-64 Linux only", "android": "Rattle targets x86-64 Linux only"}},
+      "runtime": {"linux": "Rattle at commit 3237c14 (x86-64 Linux with AVX2)"}
+    }
+  },
+  "build": {
+    "apple_targets_need": "macos",
+    "apple_targets": ["ios", "macos_x64", "macos_arm64"],
+    "needs": [
+      {"tool": "dotnet", "languages": ["csharp"]},
+      {"tool": "jdk", "languages": ["java", "kotlin"]},
+      {"tool": "jdk", "targets": ["android"]},
+      {"tool": "zig", "languages": ["zig"]},
+      {"tool": "flutter", "languages": ["dart"], "kinds": ["mobile_app", "desktop_app"], "targets": ["ios", "macos_x64", "macos_arm64"]},
+      {"tool": "react-native", "languages": ["typescript", "javascript"], "kinds": ["mobile_app"], "targets": ["ios"]},
+      {"tool": "kotlin-multiplatform", "languages": ["kotlin"], "targets": ["ios"]}
+    ],
+    "runs_needs": [
+      {"tool": "dotnet", "languages": ["csharp"], "targets": ["macos_x64", "macos_arm64"]},
+      {"tool": "zig", "languages": ["zig"], "targets": ["macos_x64", "macos_arm64"]}
+    ]
+  },
+  "kinds": {
+    "browser_ui": {
+      "ecosystem_weight": [8, "the browser platform and its libraries decide"],
+      "fit": {
+        "typescript": [5, "the web's main typed language; every UI framework targets it"],
+        "javascript": [5, "runs natively in every browser"],
+        "python": [1, "Pyodide ships a whole interpreter"],
+        "go": [1, "Go WebAssembly suits logic more than UI"],
+        "rust": [2, "WebAssembly UI frameworks are young"],
+        "c": [1, "Emscripten suits engines, not UI"],
+        "cpp": [1, "Emscripten suits engines, not UI"],
+        "zig": [1, "WebAssembly libraries, not UI"],
+        "swift": [1, "SwiftWasm has little UI tooling"],
+        "kotlin": [2, "Kotlin/Wasm web UI is new"],
+        "java": [1, "only through transpilers"],
+        "csharp": [2, "Blazor WebAssembly"],
+        "dart": [3, "Flutter web and Jaspr"],
+        "elixir": {"no": "no practical in browser runtime"},
+        "julia": {"no": "no practical in browser runtime"}
+      },
+      "scores": {
+        "typescript": {"startup": [5, "runs in the browser with no runtime to ship"], "package_size": [4, "small bundles"]},
+        "javascript": {"startup": [5, "runs in the browser with no runtime to ship"], "package_size": [4, "small bundles"]},
+        "rust": {"startup": [3, "WebAssembly loads before running"], "package_size": [2, "UI in WebAssembly ships a large bundle"]},
+        "go": {"startup": [2, "large Go WebAssembly runtime"], "package_size": [1, "large Go WebAssembly runtime"]},
+        "dart": {"startup": [2, "Flutter web loads its renderer"], "package_size": [1, "Flutter web ships its own renderer"]},
+        "csharp": {"startup": [1, "downloads the .NET runtime"], "package_size": [1, "ships the .NET runtime"]},
+        "kotlin": {"startup": [3, "WebAssembly loads before running"], "package_size": [2, "WebAssembly UI bundle"]},
+        "c": {"package_size": [3, "compact WebAssembly plus glue"]},
+        "cpp": {"package_size": [3, "compact WebAssembly plus glue"]},
+        "zig": {"package_size": [4, "compact WebAssembly"]},
+        "swift": {"package_size": [2, "SwiftWasm ships a runtime"]},
+        "python": {"startup": [1, "loads a whole interpreter"], "package_size": [1, "loads a whole interpreter"]},
+        "java": {"startup": [2, "transpiled runtime"], "package_size": [2, "transpiled runtime"]}
+      },
+      "framework": {"typescript": "Vite (add Svelte only if the UI needs components)", "javascript": "Vite (add Svelte only if the UI needs components)", "rust": "Leptos", "dart": "Flutter web", "kotlin": "Compose for Web", "csharp": "Blazor WebAssembly"}
+    },
+    "mobile_app": {
+      "ecosystem_weight": [8, "platform UI frameworks decide"],
+      "fit": {
+        "swift": [5, "Apple's first party UI stack"],
+        "typescript": [4, "React Native"],
+        "javascript": [4, "React Native without static types"],
+        "dart": [4, "Flutter"],
+        "kotlin": [3, "Compose Multiplatform"],
+        "csharp": [3, ".NET MAUI"],
+        "cpp": [1, "no first party UI toolkit"],
+        "rust": [1, "libraries only; no mature UI"],
+        "c": {"no": "no mobile UI toolkit"},
+        "go": {"no": "no mobile UI framework"},
+        "zig": {"no": "no mobile UI framework"},
+        "python": [1, "BeeWare is niche"],
+        "java": {"no": "no Java UI runtime on iOS"},
+        "elixir": {"no": "no mobile UI framework"},
+        "julia": {"no": "no mobile runtime"}
+      },
+      "fit_by_target": {
+        "android": {
+          "kotlin": [5, "Google's first party Android language"],
+          "java": [4, "mature Android support"],
+          "swift": {"no": "no Android UI framework for Swift"},
+          "cpp": [2, "NDK for native parts"]
+        }
+      },
+      "scores": {
+        "typescript": {"memory": [2, "JavaScript engine plus native views"], "startup": [3, "loads the bundle"], "package_size": [2, "bundles Hermes and the framework"]},
+        "javascript": {"memory": [2, "JavaScript engine plus native views"], "startup": [3, "loads the bundle"], "package_size": [2, "bundles Hermes and the framework"]},
+        "dart": {"memory": [3, "Flutter engine"], "package_size": [2, "ships the Flutter engine"]},
+        "csharp": {"memory": [2, "ships a managed runtime"], "startup": [2, "runtime start"], "package_size": [2, "ships the .NET runtime"]}
+      },
+      "scores_by_target": {
+        "ios": {
+          "swift": {"memory": [5, "native UI"], "startup": [5, "no bundled runtime"], "package_size": [5, "no bundled runtime"]},
+          "kotlin": {"startup": [3, "loads a runtime and renderer"], "package_size": [2, "ships a runtime and renderer"]}
+        },
+        "android": {
+          "kotlin": {"memory": [3, "Android runtime"], "startup": [4, "native toolkit"], "package_size": [4, "native toolkit"]},
+          "java": {"memory": [3, "Android runtime"], "startup": [4, "native toolkit"], "package_size": [4, "native toolkit"]}
+        }
+      },
+      "framework": {"swift": "SwiftUI", "typescript": "React Native", "javascript": "React Native", "dart": "Flutter", "kotlin": "Compose Multiplatform", "java": "Android SDK", "csharp": ".NET MAUI"},
+      "framework_by_target": {"android": {"kotlin": "Jetpack Compose"}},
+      "platform_dirs": {
+        "typescript": {"ios": [".swift", ".m", ".mm", ".h"], "android": [".kt", ".java"]},
+        "javascript": {"ios": [".swift", ".m", ".mm", ".h"], "android": [".kt", ".java"]},
+        "dart": {"ios": [".swift", ".m", ".h"], "android": [".kt", ".java"]},
+        "kotlin": {"iosApp": [".swift"]}
+      }
+    },
+    "desktop_app": {
+      "ecosystem_weight": [7, "desktop UI toolkits matter a lot"],
+      "fit": {
+        "swift": [5, "SwiftUI and AppKit are the native toolkits"],
+        "rust": [3, "egui, Slint or Tauri"],
+        "typescript": [3, "Electron"],
+        "javascript": [3, "Electron without static types"],
+        "cpp": [3, "Qt"],
+        "dart": [3, "Flutter desktop"],
+        "csharp": [2, "Avalonia or Mac Catalyst"],
+        "python": [2, "Qt or Tk bindings"],
+        "kotlin": [2, "Compose Desktop"],
+        "java": [2, "JavaFX or Swing"],
+        "c": [1, "platform C APIs only"],
+        "go": [1, "few maintained GUI toolkits"],
+        "zig": [1, "bindings only"],
+        "elixir": [1, "niche desktop support"],
+        "julia": {"no": "no desktop UI stack"}
+      },
+      "fit_by_target": {
+        "windows_x64": {
+          "csharp": [5, "WinUI and WPF are first party"],
+          "cpp": [4, "Win32, WinUI and Qt"],
+          "swift": {"no": "no maintained Windows UI framework for Swift"}
+        },
+        "linux_x64": {
+          "cpp": [4, "Qt and GTK"],
+          "python": [3, "PyGObject and Qt"],
+          "c": [3, "GTK's native language"],
+          "swift": {"no": "no Linux desktop UI framework for Swift"}
+        },
+        "linux_arm64": {
+          "cpp": [4, "Qt and GTK"],
+          "python": [3, "PyGObject and Qt"],
+          "c": [3, "GTK's native language"],
+          "swift": {"no": "no Linux desktop UI framework for Swift"}
+        }
+      },
+      "scores": {
+        "typescript": {"memory": [1, "Electron runs a full Chromium"], "startup": [2, "Electron start"], "package_size": [1, "bundles Chromium and Node"]},
+        "javascript": {"memory": [1, "Electron runs a full Chromium"], "startup": [2, "Electron start"], "package_size": [1, "bundles Chromium and Node"]},
+        "swift": {"memory": [5, "native UI"], "startup": [5, "native UI"], "package_size": [5, "toolkit ships with macOS"]},
+        "rust": {"memory": [4, "GUI toolkit memory"], "package_size": [4, "includes the GUI toolkit"]},
+        "cpp": {"package_size": [3, "Qt adds tens of MB"]},
+        "go": {"package_size": [3, "binary plus GUI bindings"]},
+        "dart": {"package_size": [3, "ships the Flutter engine"]},
+        "python": {"startup": [1, "interpreter plus toolkit"], "package_size": [1, "interpreter plus toolkit"]},
+        "java": {"memory": [2, "JVM plus toolkit"], "startup": [2, "JVM start"], "package_size": [2, "bundles a JVM"]},
+        "kotlin": {"memory": [2, "JVM plus toolkit"], "startup": [2, "JVM start"], "package_size": [2, "bundles a JVM"]}
+      },
+      "framework": {"swift": "SwiftUI with AppKit", "rust": "egui", "typescript": "Electron", "javascript": "Electron", "cpp": "Qt 6", "python": "PySide6", "dart": "Flutter desktop", "csharp": "Avalonia", "java": "JavaFX", "kotlin": "Compose Desktop", "c": "GTK 4"},
+      "framework_by_target": {"windows_x64": {"csharp": "WinUI 3"}},
+      "platform_dirs": {"dart": {"macos": [".swift", ".m", ".h"], "windows": [".cpp", ".cc", ".h"], "linux": [".cc", ".cpp", ".h"]}}
+    },
+    "api_service": {
+      "ecosystem_weight": [5, "server libraries matter; most languages serve HTTP well"],
+      "needs": ["http_server"],
+      "fit": {
+        "python": [4, "FastAPI and Django"],
+        "typescript": [5, "large server ecosystem"],
+        "javascript": [4, "same ecosystem without types"],
+        "go": [5, "strong standard library for servers"],
+        "rust": [4, "axum and actix"],
+        "c": [1, "low level for services"],
+        "cpp": [2, "few web frameworks"],
+        "zig": [1, "early ecosystem"],
+        "swift": [2, "Vapor; small ecosystem"],
+        "kotlin": [4, "Ktor and Spring"],
+        "java": [5, "Spring and mature servers"],
+        "csharp": [5, "ASP.NET Core"],
+        "dart": [2, "few server libraries"],
+        "elixir": [4, "Phoenix"],
+        "julia": [1, "not built for web services"]
+      },
+      "framework": {"typescript": "Fastify", "javascript": "Fastify", "python": "FastAPI", "java": "Spring Boot", "kotlin": "Ktor", "csharp": "ASP.NET Core", "rust": "axum", "elixir": "Phoenix", "swift": "Vapor"}
+    },
+    "database_app": {
+      "ecosystem_weight": [8, "drivers, migrations and query tooling decide"],
+      "needs": ["database_drivers"],
+      "fit": {
+        "python": [5, "SQLAlchemy and Django"],
+        "typescript": [5, "mature ORMs, query builders and admin tooling"],
+        "javascript": [4, "same tools without types"],
+        "go": [3, "solid drivers and sqlc; thinner ORM tooling"],
+        "rust": [2, "fewer ORM and migration tools"],
+        "c": [1, "drivers only"],
+        "cpp": [2, "drivers only"],
+        "zig": [1, "C interop only"],
+        "swift": [2, "GRDB and Fluent; narrow"],
+        "kotlin": [4, "Exposed and JDBC"],
+        "java": [4, "JPA and JDBC"],
+        "csharp": [4, "Entity Framework Core"],
+        "dart": [3, "drift for SQLite"],
+        "elixir": [4, "Ecto"],
+        "julia": [2, "basic drivers"]
+      },
+      "scores": {
+        "python": {"speed": [3, "queries run in the database"]},
+        "typescript": {"speed": [4, "queries run in the database"], "memory": [3, "connection pools dominate"]},
+        "javascript": {"speed": [4, "queries run in the database"], "memory": [3, "connection pools dominate"]},
+        "go": {"speed": [4, "queries run in the database"]},
+        "rust": {"speed": [4, "queries run in the database"], "memory": [4, "connection pools dominate"], "development_speed": [1, "CRUD code is slow to write"]},
+        "c": {"speed": [4, "queries run in the database"]},
+        "cpp": {"speed": [4, "queries run in the database"]},
+        "zig": {"speed": [4, "queries run in the database"]},
+        "elixir": {"speed": [3, "queries run in the database"]}
+      },
+      "framework": {"typescript": "Drizzle ORM", "javascript": "Drizzle ORM", "python": "SQLAlchemy", "go": "sqlc", "csharp": "Entity Framework Core", "java": "Spring Data JDBC", "kotlin": "Exposed", "elixir": "Ecto", "rust": "sqlx", "swift": "GRDB", "dart": "drift"}
+    },
+    "realtime_service": {
+      "ecosystem_weight": [5, "connection handling and libraries"],
+      "needs": ["networking"],
+      "fit": {
+        "python": [3, "asyncio"],
+        "typescript": [4, "mature socket libraries"],
+        "javascript": [4, "mature socket libraries"],
+        "go": [5, "built for many connections"],
+        "rust": [4, "tokio"],
+        "c": [2, "manual event loops"],
+        "cpp": [3, "uWebSockets and Boost.Asio"],
+        "zig": [2, "young ecosystem"],
+        "swift": [2, "SwiftNIO; narrow"],
+        "kotlin": [4, "Ktor and Netty"],
+        "java": [4, "Netty"],
+        "csharp": [4, "SignalR"],
+        "dart": [2, "few server libraries"],
+        "elixir": [5, "BEAM was built for this; Phoenix Channels"],
+        "julia": [1, "not built for services"]
+      },
+      "framework": {"typescript": "ws", "javascript": "ws", "elixir": "Phoenix Channels", "rust": "tokio with axum", "java": "Netty", "kotlin": "Ktor", "csharp": "SignalR", "python": "asyncio with websockets"}
+    },
+    "compute_engine": {
+      "ecosystem_weight": [4, "language performance matters more than libraries"],
+      "fit": {
+        "python": [3, "fast only through native libraries"],
+        "typescript": [2, "not for heavy computation"],
+        "javascript": [2, "not for heavy computation"],
+        "go": [3, "limited SIMD"],
+        "rust": [5, "rayon, SIMD crates and safe parallelism"],
+        "c": [4, "portable numeric code"],
+        "cpp": [5, "mature numeric libraries"],
+        "zig": [3, "fast but young libraries"],
+        "swift": [3, "Accelerate on Apple"],
+        "kotlin": [3, "JVM numerics"],
+        "java": [3, "JVM numerics"],
+        "csharp": [3, "SIMD through System.Numerics"],
+        "dart": [2, "not designed for numerics"],
+        "elixir": [1, "not for heavy computation"],
+        "julia": [5, "designed for numerical work"]
+      },
+      "framework": {}
+    },
+    "model_training": {
+      "ecosystem_weight": [10, "training depends on mature libraries above all"],
+      "fit": {
+        "python": [5, "PyTorch, JAX and the training ecosystem"],
+        "typescript": [1, "no serious training stack"],
+        "javascript": [1, "no serious training stack"],
+        "go": [1, "no serious training stack"],
+        "rust": [2, "Candle and Burn are young"],
+        "c": [1, "only through library C APIs"],
+        "cpp": [3, "LibTorch; mostly used for deployment"],
+        "zig": [1, "no training libraries"],
+        "swift": [1, "little training support"],
+        "kotlin": [1, "little training support"],
+        "java": [1, "little training support"],
+        "csharp": [2, "TorchSharp"],
+        "dart": {"no": "no training libraries"},
+        "elixir": [2, "Nx and Axon"],
+        "julia": [3, "Flux and SciML"]
+      },
+      "scores": {"python": {"speed": [4, "heavy work runs in CUDA and C++ kernels"], "memory": [3, "tensors live in native memory"]}},
+      "framework": {"python": "PyTorch", "julia": "Flux", "cpp": "LibTorch", "rust": "Candle", "elixir": "Nx"}
+    },
+    "model_inference": {
+      "ecosystem_weight": [6, "inference runtimes and model formats matter"],
+      "fit": {
+        "python": [5, "most runtimes and models ship Python first"],
+        "typescript": [2, "transformers.js and ONNX Runtime"],
+        "javascript": [2, "transformers.js and ONNX Runtime"],
+        "go": [2, "few runtime bindings"],
+        "rust": [3, "ort and candle"],
+        "c": [3, "llama.cpp C API"],
+        "cpp": [5, "ONNX Runtime, llama.cpp and TensorRT"],
+        "zig": [1, "bindings only"],
+        "swift": [3, "Core ML"],
+        "kotlin": [2, "LiteRT"],
+        "java": [2, "few runtime bindings"],
+        "csharp": [3, "ONNX Runtime"],
+        "dart": [2, "on device plugins"],
+        "elixir": [2, "Nx and Bumblebee"],
+        "julia": [2, "small inference ecosystem"]
+      },
+      "fit_by_target": {
+        "ios": {"swift": [5, "Core ML"]},
+        "android": {"kotlin": [4, "LiteRT"]}
+      },
+      "scores": {"python": {"speed": [3, "native kernels; Python adds per request overhead"]}},
+      "framework": {"python": "PyTorch or ONNX Runtime", "cpp": "ONNX Runtime", "rust": "ort", "swift": "Core ML", "csharp": "ONNX Runtime", "typescript": "ONNX Runtime", "javascript": "ONNX Runtime"}
+    },
+    "cli_or_helper": {
+      "ecosystem_weight": [4, "small tools need little beyond a standard library"],
+      "fit": {
+        "python": [4, "rich standard library"],
+        "typescript": [3, "needs Node installed"],
+        "javascript": [3, "needs Node installed"],
+        "go": [5, "standard library covers CLIs; easy cross builds"],
+        "rust": [5, "clap and small static binaries"],
+        "c": [3, "POSIX tools"],
+        "cpp": [3, "native tools"],
+        "zig": [2, "young ecosystem"],
+        "swift": [3, "good on Apple; smaller CLI ecosystem"],
+        "kotlin": [2, "JVM start up hurts small tools"],
+        "java": [2, "JVM start up hurts small tools"],
+        "csharp": [3, ".NET native AOT"],
+        "dart": [2, "few system libraries"],
+        "elixir": [1, "BEAM is built for services"],
+        "julia": [1, "compile latency hurts small tools"]
+      },
+      "scores": {
+        "typescript": {"package_size": [1, "needs a Node runtime installed"], "memory": [2, "V8 baseline"]},
+        "javascript": {"package_size": [1, "needs a Node runtime installed"], "memory": [2, "V8 baseline"]},
+        "java": {"startup": [1, "JVM start up"], "package_size": [1, "needs a JVM"]},
+        "kotlin": {"startup": [1, "JVM start up"], "package_size": [1, "needs a JVM"]},
+        "elixir": {"startup": [1, "VM boot"], "package_size": [1, "includes the BEAM"]}
+      },
+      "framework": {}
+    },
+    "automation": {
+      "ecosystem_weight": [10, "automation is glue to existing tools and APIs"],
+      "fit": {
+        "python": [5, "libraries for almost every tool and API"],
+        "typescript": [3, "fewer system and data libraries than Python"],
+        "javascript": [3, "fewer system and data libraries than Python"],
+        "go": [2, "compiled; heavy for quick scripts"],
+        "rust": [2, "compiled; heavy for quick scripts"],
+        "c": [1, "far too low level"],
+        "cpp": [1, "far too low level"],
+        "zig": [1, "far too low level"],
+        "swift": [2, "Apple centric scripting"],
+        "kotlin": [2, "JVM scripting is slow to start"],
+        "java": [2, "verbose for scripts"],
+        "csharp": [3, "dotnet run scripts"],
+        "dart": [2, "few automation libraries"],
+        "elixir": [2, "not a scripting tool"],
+        "julia": [2, "compile latency"]
+      },
+      "scores": {
+        "go": {"development_speed": [3, "compile step and verbosity for scripts"]},
+        "rust": {"development_speed": [1, "too much ceremony for scripts"]}
+      },
+      "framework": {}
+    },
+    "embedded": {
+      "ecosystem_weight": [6, "board support and libraries matter"],
+      "fit": {
+        "python": [3, "Linux boards and MicroPython"],
+        "typescript": [2, "rare on devices"],
+        "javascript": [2, "rare on devices"],
+        "go": [3, "Linux boards and TinyGo"],
+        "rust": [4, "embedded-hal and Linux boards"],
+        "c": [5, "the embedded default"],
+        "cpp": [4, "board and RTOS libraries"],
+        "zig": [3, "cross compiles well"],
+        "swift": [2, "Embedded Swift is new"],
+        "kotlin": [1, "rare on devices"],
+        "java": [2, "rare on devices"],
+        "csharp": [2, ".NET IoT"],
+        "dart": [1, "rare on devices"],
+        "elixir": [3, "Nerves"],
+        "julia": [1, "rare on devices"]
+      },
+      "scores": {
+        "python": {"memory": [2, "interpreter overhead"], "package_size": [1, "needs an interpreter"]},
+        "go": {"memory": [3, "garbage collected runtime"]}
+      },
+      "framework": {"elixir": "Nerves", "rust": "embedded-hal"}
+    }
+  },
+  "libraries": {
+    "numpy": {"yes": ["python"], "only": true, "native": true},
+    "scipy": {"yes": ["python"], "only": true, "native": true},
+    "pandas": {"yes": ["python"], "only": true, "native": true},
+    "scikit-learn": {"yes": ["python"], "only": true, "native": true},
+    "jax": {"yes": ["python"], "only": true, "native": true, "framework": true},
+    "transformers": {"yes": ["python"], "only": true, "native": true},
+    "pytorch": {"yes": ["python", "cpp"], "native": true, "framework": true},
+    "tensorflow": {"yes": ["python", "cpp", "java"], "native": true, "framework": true},
+    "polars": {"yes": ["python", "rust", "typescript", "javascript"], "native": true},
+    "duckdb": {"yes": ["python", "cpp", "c", "rust", "go", "java", "kotlin", "typescript", "javascript", "julia"], "native": true},
+    "opencv": {"yes": ["python", "cpp", "java"], "native": true},
+    "ffmpeg": {"yes": ["c", "cpp", "python"], "native": true},
+    "llama.cpp": {"yes": ["cpp", "c", "python"], "native": true, "framework": true},
+    "onnxruntime": {"yes": ["cpp", "c", "python", "csharp", "java", "kotlin", "typescript", "javascript", "swift"], "native": true, "framework": true},
+    "cuda": {"yes": ["cpp", "c", "python", "julia"], "native": true},
+    "sqlite": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "zig", "swift", "kotlin", "java", "csharp", "dart", "elixir", "julia"]},
+    "postgresql": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "zig", "swift", "kotlin", "java", "csharp", "dart", "elixir", "julia"]},
+    "mysql": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "swift", "kotlin", "java", "csharp", "dart", "elixir"]},
+    "redis": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "swift", "kotlin", "java", "csharp", "dart", "elixir"]},
+    "kafka": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "kotlin", "java", "csharp", "elixir"]},
+    "grpc": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "swift", "kotlin", "java", "csharp", "dart", "elixir"]},
+    "aws-sdk": {"yes": ["python", "typescript", "javascript", "go", "rust", "cpp", "swift", "kotlin", "java", "csharp"]},
+    "stripe": {"yes": ["python", "typescript", "javascript", "go", "java", "kotlin", "csharp"]},
+    "openai": {"yes": ["python", "typescript", "javascript", "go", "java", "kotlin", "csharp"]},
+    "anthropic": {"yes": ["python", "typescript", "javascript", "go", "java", "kotlin", "csharp"]},
+    "react": {"yes": ["typescript", "javascript"], "only": true, "framework": true},
+    "vue": {"yes": ["typescript", "javascript"], "only": true, "framework": true},
+    "svelte": {"yes": ["typescript", "javascript"], "only": true, "framework": true},
+    "angular": {"yes": ["typescript", "javascript"], "only": true, "framework": true},
+    "next.js": {"yes": ["typescript", "javascript"], "only": true, "framework": true},
+    "express": {"yes": ["typescript", "javascript"], "only": true, "framework": true},
+    "fastify": {"yes": ["typescript", "javascript"], "only": true, "framework": true},
+    "three.js": {"yes": ["typescript", "javascript"], "only": true},
+    "d3": {"yes": ["typescript", "javascript"], "only": true},
+    "prisma": {"yes": ["typescript", "javascript"], "only": true},
+    "drizzle": {"yes": ["typescript", "javascript"], "only": true},
+    "electron": {"yes": ["typescript", "javascript"], "only": true, "framework": true},
+    "tauri": {"yes": ["rust", "typescript", "javascript"], "framework": true},
+    "react-native": {"yes": ["typescript", "javascript"], "only": true, "framework": true},
+    "flutter": {"yes": ["dart"], "only": true, "framework": true},
+    "swiftui": {"yes": ["swift"], "only": true, "framework": true},
+    "appkit": {"yes": ["swift"]},
+    "uikit": {"yes": ["swift"]},
+    "core-ml": {"yes": ["swift"]},
+    "metal": {"yes": ["swift", "cpp"]},
+    "jetpack-compose": {"yes": ["kotlin"], "only": true, "framework": true},
+    "compose-multiplatform": {"yes": ["kotlin"], "only": true, "framework": true},
+    "qt": {"yes": ["cpp", "python"], "framework": true},
+    "django": {"yes": ["python"], "only": true, "framework": true},
+    "flask": {"yes": ["python"], "only": true, "framework": true},
+    "fastapi": {"yes": ["python"], "only": true, "framework": true},
+    "sqlalchemy": {"yes": ["python"], "only": true},
+    "boto3": {"yes": ["python"], "only": true},
+    "watchdog": {"yes": ["python"], "only": true},
+    "phoenix": {"yes": ["elixir"], "only": true, "framework": true},
+    "spring": {"yes": ["java", "kotlin"], "only": true, "framework": true},
+    "asp.net": {"yes": ["csharp"], "only": true, "framework": true},
+    "entity-framework": {"yes": ["csharp"], "only": true},
+    "gin": {"yes": ["go"], "only": true, "framework": true},
+    "gorm": {"yes": ["go"], "only": true},
+    "fsnotify": {"yes": ["go"], "only": true},
+    "tokio": {"yes": ["rust"], "only": true, "framework": true},
+    "axum": {"yes": ["rust"], "only": true, "framework": true},
+    "notify": {"yes": ["rust"], "only": true}
+  },
+  "features": {
+    "file_watching": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "swift", "kotlin", "java", "csharp", "dart", "elixir", "julia"], "via": {"rust": "notify", "go": "fsnotify", "python": "watchdog", "typescript": "node:fs.watch", "javascript": "node:fs.watch", "swift": "FSEvents", "csharp": "FileSystemWatcher"}},
+    "file_io": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "zig", "swift", "kotlin", "java", "csharp", "dart", "elixir", "julia", "rattle"]},
+    "background_service": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "zig", "swift", "kotlin", "java", "csharp", "dart", "elixir", "julia"]},
+    "process": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "zig", "swift", "kotlin", "java", "csharp", "dart", "elixir", "julia"], "no": {"rattle": "the Rattle standard library cannot start a process"}},
+    "networking": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "zig", "swift", "kotlin", "java", "csharp", "dart", "elixir", "julia"]},
+    "http_server": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "zig", "swift", "kotlin", "java", "csharp", "dart", "elixir", "julia"]},
+    "websockets": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "swift", "kotlin", "java", "csharp", "dart", "elixir", "julia"]},
+    "database_drivers": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "swift", "kotlin", "java", "csharp", "dart", "elixir", "julia"], "no": {"rattle": "Rattle has no database drivers or package registry"}},
+    "threads": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "zig", "swift", "kotlin", "java", "csharp", "dart", "elixir", "julia", "rattle"]},
+    "simd": {"yes": ["c", "cpp", "rust", "zig", "swift", "csharp", "julia", "rattle"]},
+    "mmap": {"yes": ["python", "go", "rust", "c", "cpp", "zig", "swift", "java", "kotlin", "csharp", "julia"], "no": {"rattle": "the Rattle standard library has no mmap"}},
+    "io_uring": {"yes": ["c", "cpp", "rust", "zig"], "no": {"rattle": "the Rattle standard library has no io_uring"}},
+    "gpu": {"yes": ["python", "cpp", "c", "julia"]},
+    "cuda": {"yes": ["python", "cpp", "c", "julia"]},
+    "metal": {"yes": ["swift", "cpp"]},
+    "gui": {"yes": ["swift", "typescript", "javascript", "csharp", "kotlin", "java", "dart", "python", "cpp", "rust", "c"], "no": {"rattle": "Rattle has no GUI libraries"}},
+    "menu_bar": {"yes": ["swift", "rust", "typescript", "javascript", "python", "go", "cpp"], "via": {"swift": "NSStatusItem", "rust": "tray-icon", "python": "rumps", "go": "systray"}},
+    "system_tray": {"yes": ["rust", "typescript", "javascript", "python", "go", "cpp", "csharp", "java"]},
+    "notifications": {"yes": ["swift", "rust", "typescript", "javascript", "python", "go", "kotlin", "dart", "csharp"]},
+    "push_notifications": {"yes": ["swift", "kotlin", "java", "typescript", "javascript", "dart", "csharp"]},
+    "camera": {"yes": ["swift", "kotlin", "java", "typescript", "javascript", "dart", "csharp", "cpp"]},
+    "bluetooth": {"yes": ["swift", "kotlin", "java", "typescript", "javascript", "dart", "csharp", "cpp"]},
+    "keychain": {"yes": ["swift", "rust", "python", "go", "typescript", "javascript", "c", "cpp"]},
+    "clipboard": {"yes": ["swift", "rust", "python", "go", "typescript", "javascript", "c", "cpp", "csharp", "java", "kotlin", "dart"]},
+    "global_hotkeys": {"yes": ["swift", "rust", "typescript", "javascript", "cpp", "c"]},
+    "healthkit": {"yes": ["swift"]},
+    "arkit": {"yes": ["swift"]},
+    "widgets": {"yes": ["swift"]},
+    "gpio": {"yes": ["c", "cpp", "rust", "python", "go", "zig"]},
+    "no_gc": {"yes": ["rust", "c", "cpp", "zig", "rattle"], "no": {"python": "reference counting and garbage collection", "go": "garbage collected", "java": "garbage collected", "kotlin": "garbage collected", "csharp": "garbage collected", "typescript": "garbage collected", "javascript": "garbage collected", "dart": "garbage collected", "elixir": "garbage collected", "julia": "garbage collected"}},
+    "webassembly": {"yes": ["rust", "c", "cpp", "zig", "go", "csharp", "kotlin", "dart"]}
+  },
+  "rattle": {
+    "port_language": "rust",
+    "suited_kinds": ["compute_engine", "embedded"],
+    "suited_min_priority": 3,
+    "critical_correctness": 5,
+    "unsuited": {
+      "browser_ui": "UI work; Rattle has no browser or GUI target",
+      "mobile_app": "Rattle targets x86-64 Linux only",
+      "desktop_app": "Rattle has no GUI libraries",
+      "model_training": "needs mature ML libraries and Rattle has no package registry",
+      "model_inference": "needs mature ML runtimes and Rattle has no package registry",
+      "automation": "scripting glue where development speed matters more than proofs",
+      "database_app": "Rattle has no database drivers"
+    },
+    "advice": "Keep this part a small, isolated Rust crate with few dependencies and clear function contracts so it can be ported to Rattle later; the port will not be automatic.",
+    "maturity": "Rattle is an unmaintained, unaudited research preview that its authors say not to use in production"
+  }
+}

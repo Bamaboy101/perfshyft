@@ -1,0 +1,48 @@
+{
+  "jsonrpc": "2.0",
+  "id": 4,
+  "method": "tools/call",
+  "params": {
+    "name": "perfshyft_decide",
+    "arguments": {
+      "evaluation": {
+        "project": {
+          "summary": "A small always running Mac helper that watches a folder and reports file changes.",
+          "stage": "planning",
+          "build_machine": {
+            "os": "macos",
+            "os_version": "12.7.6",
+            "arch": "x86_64",
+            "xcode_version": "14.2"
+          },
+          "existing_languages": []
+        },
+        "components": [
+          {
+            "name": "watcher",
+            "kind": "cli_or_helper",
+            "target": "macos_x64",
+            "main_operation": "watch a folder and report file changes",
+            "data_scale": "small",
+            "concurrency": "low",
+            "priorities": {
+              "speed": 3,
+              "memory": 5,
+              "startup": 4,
+              "package_size": 4,
+              "correctness": 3,
+              "development_speed": 3
+            },
+            "offline": false,
+            "required_libraries": [],
+            "required_platform_features": [
+              "file_watching",
+              "background_service"
+            ],
+            "assumptions": []
+          }
+        ]
+      }
+    }
+  }
+}
