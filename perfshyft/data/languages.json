@@ -1,6 +1,6 @@
 {
-  "data_version": "2026-12-23.2",
-  "note": "Scores, weights and compatibility entries are engineering judgement, not measurements.",
+  "data_version": "2026-12-23.3",
+  "note": "Scores, weights, footprints and compatibility entries are engineering judgement, not measurements.",
   "criteria": ["speed", "memory", "startup", "package_size", "correctness", "development_speed"],
   "weights": {
     "maintainability": [3, "long term upkeep matters on every project"],
@@ -13,13 +13,17 @@
       "speed": [1, "large data rewards faster inner loops"],
       "memory": [1, "large data rewards compact memory"]
     },
-    "close_margin": [0.05, "top two within 5 percent are treated as equal"]
+    "close_margin": [0.05, "top two within 5 percent are treated as equal"],
+    "results_min_projects": [5, "fewer projects of a kind and target say too little to move a score"],
+    "results_max_adjustment": [0.05, "past results nudge the rules, they never replace them"]
   },
+  "footprint_note": "footprint: [package MB, idle memory MB, start ms] floors for a minimal release program, judged not measured",
   "aliases": {
     "languages": {
       "py": "python", "python3": "python", "ts": "typescript", "js": "javascript", "node": "javascript",
       "nodejs": "javascript", "golang": "go", "c++": "cpp", "cplusplus": "cpp", "c#": "csharp",
-      "c-sharp": "csharp", "objc": "objective-c", "rettle": "rattle", "shell": "bash", "sh": "bash", "zsh": "bash"
+      "c-sharp": "csharp", "objc": "objective-c", "rettle": "rattle", "shell": "bash", "sh": "bash", "zsh": "bash",
+      "rb": "ruby", "rlang": "r", "r-lang": "r"
     },
     "libraries": {
       "torch": "pytorch", "sklearn": "scikit-learn", "postgres": "postgresql", "sqlite3": "sqlite",
@@ -28,7 +32,9 @@
       "onnx-runtime": "onnxruntime", "spring-boot": "spring", "aspnet": "asp.net", "asp.net-core": "asp.net",
       "jetpack": "jetpack-compose", "hf-transformers": "transformers", "huggingface-transformers": "transformers",
       "tensorflow2": "tensorflow", "coreml": "core-ml", "threejs": "three.js", "boto": "boto3",
-      "kafka-client": "kafka", "openai-sdk": "openai", "anthropic-sdk": "anthropic", "claude": "anthropic"
+      "kafka-client": "kafka", "openai-sdk": "openai", "anthropic-sdk": "anthropic", "claude": "anthropic",
+      "ruby-on-rails": "rails", "vercel-ai-sdk": "ai-sdk", "llama-index": "llamaindex", "apache-spark": "spark",
+      "pyspark": "spark", "apache-airflow": "airflow", "mcp-sdk": "mcp"
     },
     "features": {
       "filesystem-events": "file_watching", "file-system-events": "file_watching", "fsevents": "file_watching",
@@ -56,11 +62,10 @@
     "css": {"name": "CSS", "extensions": [".css", ".scss", ".sass", ".less"]}
   },
   "other_source": {
-    "ruby": [".rb", ".rake"], "php": [".php"], "perl": [".pl", ".pm"], "lua": [".lua"], "scala": [".scala", ".sc"],
-    "r": [".r"], "haskell": [".hs"], "ocaml": [".ml", ".mli"], "nim": [".nim"], "crystal": [".cr"],
-    "fortran": [".f90", ".f95", ".f03", ".f08"], "objective-c": [".m", ".mm"], "fsharp": [".fs", ".fsx"],
-    "clojure": [".clj", ".cljs", ".cljc"], "erlang": [".erl", ".hrl"], "groovy": [".groovy"],
-    "visual-basic": [".vb"], "solidity": [".sol"], "assembly": [".asm", ".s"], "mojo": [".mojo"],
+    "perl": [".pl", ".pm"], "lua": [".lua"], "scala": [".scala", ".sc"], "haskell": [".hs"], "ocaml": [".ml", ".mli"],
+    "nim": [".nim"], "crystal": [".cr"], "fortran": [".f90", ".f95", ".f03", ".f08"], "objective-c": [".m", ".mm"],
+    "fsharp": [".fs", ".fsx"], "clojure": [".clj", ".cljs", ".cljc"], "erlang": [".erl", ".hrl"],
+    "groovy": [".groovy"], "visual-basic": [".vb"], "solidity": [".sol"], "assembly": [".asm", ".s"],
     "gleam": [".gleam"], "powershell": [".ps1", ".psm1"], "coffeescript": [".coffee"], "elm": [".elm"]
   },
   "config_patterns": [
@@ -70,6 +75,9 @@
   "languages": {
     "python": {
       "name": "Python", "toolchain": "python", "extensions": [".py", ".pyi", ".pyw", ".ipynb"],
+      "maturity": ["stable", "decades of production use"],
+      "sources": [{"url": "https://docs.python.org/3/using/mac.html", "checked": "2026-12-23"}],
+      "footprint": {"native": [15, 8, 20], "mobile": [20, 30, 300], "browser": [6, 20, 500]},
       "scores": {
         "speed": [1, "interpreted; CPU bound code is slow without native libraries"],
         "memory": [2, "interpreter and object overhead"],
@@ -85,6 +93,9 @@
     },
     "typescript": {
       "name": "TypeScript", "toolchain": "node", "extensions": [".ts", ".tsx", ".mts", ".cts", ".vue", ".svelte", ".astro"],
+      "maturity": ["stable", "standard for large web code bases"],
+      "sources": [{"url": "https://www.typescriptlang.org/docs/handbook/intro.html", "checked": "2026-12-23"}],
+      "footprint": {"native": [40, 30, 40], "mobile": [15, 60, 300], "browser": [0.001, 2, 1]},
       "scores": {
         "speed": [3, "JIT compiled; good for IO work"],
         "memory": [2, "V8 heap is heavier than native code"],
@@ -100,6 +111,9 @@
     },
     "javascript": {
       "name": "JavaScript", "toolchain": "node", "extensions": [".js", ".jsx", ".mjs", ".cjs", ".vue", ".svelte", ".astro"],
+      "maturity": ["stable", "the web standard language"],
+      "sources": [{"url": "https://tc39.es/ecma262/", "checked": "2026-12-23"}],
+      "footprint": {"native": [40, 30, 40], "mobile": [15, 60, 300], "browser": [0.001, 2, 1]},
       "scores": {
         "speed": [3, "JIT compiled; good for IO work"],
         "memory": [2, "V8 heap is heavier than native code"],
@@ -115,6 +129,9 @@
     },
     "go": {
       "name": "Go", "toolchain": "go", "extensions": [".go"],
+      "maturity": ["stable", "compatibility promise since 1.0"],
+      "sources": [{"url": "https://go.dev/wiki/MinimumRequirements", "checked": "2026-12-23"}],
+      "footprint": {"native": [1.5, 3, 2], "mobile": [3, 15, 100], "browser": [1.5, 10, 50]},
       "scores": {
         "speed": [4, "compiled, close to native"],
         "memory": [4, "small runtime with garbage collection"],
@@ -130,6 +147,9 @@
     },
     "rust": {
       "name": "Rust", "toolchain": "rust", "extensions": [".rs"],
+      "maturity": ["stable", "stability guarantees and wide production use"],
+      "sources": [{"url": "https://doc.rust-lang.org/rustc/platform-support.html", "checked": "2026-12-23"}],
+      "footprint": {"native": [0.3, 1, 1], "mobile": [0.5, 10, 100], "browser": [0.02, 2, 5]},
       "scores": {
         "speed": [5, "native code without a garbage collector"],
         "memory": [5, "precise ownership, no garbage collector"],
@@ -146,6 +166,9 @@
     },
     "c": {
       "name": "C", "toolchain": "clang", "extensions": [".c", ".h"],
+      "maturity": ["stable", "ISO standard with decades of use"],
+      "sources": [{"url": "https://clang.llvm.org/c_status.html", "checked": "2026-12-23"}],
+      "footprint": {"native": [0.05, 1, 1], "mobile": [0.1, 10, 100], "browser": [0.02, 2, 5]},
       "scores": {
         "speed": [5, "native code"],
         "memory": [5, "full control of memory"],
@@ -162,6 +185,9 @@
     },
     "cpp": {
       "name": "C++", "toolchain": "clang", "extensions": [".cpp", ".cc", ".cxx", ".c++", ".hpp", ".hh", ".hxx", ".h"],
+      "maturity": ["stable", "ISO standard with decades of use"],
+      "sources": [{"url": "https://clang.llvm.org/cxx_status.html", "checked": "2026-12-23"}],
+      "footprint": {"native": [0.1, 1, 1], "mobile": [0.2, 10, 100], "browser": [0.05, 2, 5]},
       "scores": {
         "speed": [5, "native code"],
         "memory": [4, "native, heavier templates and libraries"],
@@ -178,6 +204,9 @@
     },
     "zig": {
       "name": "Zig", "toolchain": "zig", "extensions": [".zig"],
+      "maturity": ["young", "pre 1.0; breaking changes between releases"],
+      "sources": [{"url": "https://ziglang.org/download/", "checked": "2026-12-23"}],
+      "footprint": {"native": [0.02, 1, 1], "browser": [0.005, 1, 2]},
       "scores": {
         "speed": [5, "native code"],
         "memory": [5, "explicit allocators"],
@@ -193,6 +222,9 @@
     },
     "swift": {
       "name": "Swift", "toolchain": "swift", "provides": ["clang"], "extensions": [".swift"],
+      "maturity": ["stable", "Apple's primary language"],
+      "sources": [{"url": "https://www.swift.org/platform-support/", "checked": "2026-12-23"}],
+      "footprint": {"native": [0.1, 4, 5], "mobile": [0.3, 15, 100], "browser": [5, 10, 50]},
       "scores": {
         "speed": [4, "native code with reference counting"],
         "memory": [4, "no tracing garbage collector"],
@@ -209,6 +241,9 @@
     },
     "kotlin": {
       "name": "Kotlin", "toolchain": "jvm", "extensions": [".kt", ".kts"],
+      "maturity": ["stable", "Google's preferred Android language"],
+      "sources": [{"url": "https://kotlinlang.org/docs/native-target-support.html", "checked": "2026-12-23"}],
+      "footprint": {"native": [30, 30, 80], "mobile": [1.5, 30, 150], "browser": [0.5, 10, 30]},
       "scores": {
         "speed": [4, "JIT compiled JVM code"],
         "memory": [2, "JVM heap"],
@@ -224,6 +259,9 @@
     },
     "java": {
       "name": "Java", "toolchain": "jvm", "extensions": [".java"],
+      "maturity": ["stable", "decades of production use"],
+      "sources": [{"url": "https://www.oracle.com/java/technologies/javase/products-doc-jdk21certconfig.html", "checked": "2026-12-23"}],
+      "footprint": {"native": [30, 30, 80], "mobile": [0.5, 30, 150], "browser": [0.2, 5, 10]},
       "scores": {
         "speed": [4, "JIT compiled JVM code"],
         "memory": [2, "JVM heap"],
@@ -239,6 +277,9 @@
     },
     "csharp": {
       "name": "C#", "toolchain": "dotnet", "extensions": [".cs", ".csx", ".razor", ".cshtml"],
+      "maturity": ["stable", "long supported releases from Microsoft"],
+      "sources": [{"url": "https://github.com/dotnet/core/blob/main/release-notes/10.0/supported-os.md", "checked": "2026-12-23"}],
+      "footprint": {"native": [1.5, 8, 10], "mobile": [10, 60, 300], "browser": [5, 20, 300]},
       "scores": {
         "speed": [4, "JIT or AOT compiled"],
         "memory": [3, "managed heap, value types help"],
@@ -254,6 +295,9 @@
     },
     "dart": {
       "name": "Dart", "toolchain": "dart", "extensions": [".dart"],
+      "maturity": ["stable", "Flutter's language"],
+      "sources": [{"url": "https://dart.dev/get-dart", "checked": "2026-12-23"}],
+      "footprint": {"native": [4, 8, 5], "mobile": [8, 50, 200], "browser": [0.03, 3, 5]},
       "scores": {
         "speed": [4, "ahead of time compiled"],
         "memory": [3, "managed heap"],
@@ -270,6 +314,9 @@
     },
     "elixir": {
       "name": "Elixir", "toolchain": "beam", "extensions": [".ex", ".exs", ".heex"],
+      "maturity": ["stable", "built on the long proven BEAM"],
+      "sources": [{"url": "https://hexdocs.pm/elixir/compatibility-and-deprecations.html", "checked": "2026-12-23"}],
+      "footprint": {"native": [20, 25, 300]},
       "scores": {
         "speed": [2, "bytecode VM, not for heavy computation"],
         "memory": [3, "light processes"],
@@ -286,6 +333,9 @@
     },
     "julia": {
       "name": "Julia", "toolchain": "julia", "extensions": [".jl"],
+      "maturity": ["stable", "1.x compatibility for scientific work"],
+      "sources": [{"url": "https://julialang.org/downloads/support/", "checked": "2026-12-23"}],
+      "footprint": {"native": [150, 150, 150]},
       "scores": {
         "speed": [4, "native code after compilation"],
         "memory": [2, "large runtime and compiler"],
@@ -299,8 +349,83 @@
       "targets": {"yes": ["macos_x64", "macos_arm64", "linux_x64", "linux_arm64", "windows_x64", "cloud_gpu"], "no": {"ios": "Julia does not support iOS"}},
       "runtime": {"macos": "Julia 1.13", "linux": "Julia 1.13", "windows": "Julia 1.13", "cloud_gpu": "Julia 1.13 on a Linux CUDA GPU"}
     },
+    "php": {
+      "name": "PHP", "toolchain": "php", "extensions": [".php", ".phtml"],
+      "maturity": ["stable", "decades of production web use"],
+      "sources": [{"url": "https://www.php.net/supported-versions.php", "checked": "2026-12-23"}, {"url": "https://www.php.net/manual/en/install.macosx.php", "checked": "2026-12-23"}],
+      "footprint": {"native": [20, 10, 20]},
+      "scores": {
+        "speed": [2, "interpreted request model; JIT helps"],
+        "memory": [3, "request workers are lean"],
+        "startup": [3, "fast per request with opcache"],
+        "package_size": [2, "needs the PHP runtime"],
+        "correctness": [2, "dynamic with optional types"],
+        "development_speed": [5, "quick web iteration"],
+        "maintainability": [3, "types and tools help large code"],
+        "concurrency": [2, "one process per request"]
+      },
+      "targets": {"yes": ["macos_x64", "macos_arm64", "linux_x64", "linux_arm64", "windows_x64", "cloud_gpu"]},
+      "runtime": {"macos": "PHP 8.5", "linux": "PHP 8.5", "windows": "PHP 8.5", "cloud_gpu": "PHP 8.5"}
+    },
+    "ruby": {
+      "name": "Ruby", "toolchain": "ruby", "extensions": [".rb", ".rake"],
+      "maturity": ["stable", "long used for web applications"],
+      "sources": [{"url": "https://www.ruby-lang.org/en/downloads/branches/", "checked": "2026-12-23"}, {"url": "https://github.com/ruby/ruby/blob/master/doc/maintainers.md", "checked": "2026-12-23"}],
+      "footprint": {"native": [15, 10, 30]},
+      "scores": {
+        "speed": [2, "interpreted; YJIT helps"],
+        "memory": [2, "object heavy runtime"],
+        "startup": [2, "interpreter and gems load"],
+        "package_size": [1, "needs an interpreter and gems"],
+        "correctness": [2, "dynamic typing"],
+        "development_speed": [5, "conventions make building fast"],
+        "maintainability": [3, "readable; metaprogramming needs care"],
+        "concurrency": [2, "a global VM lock limits threads"]
+      },
+      "targets": {"yes": ["macos_x64", "macos_arm64", "linux_x64", "linux_arm64", "windows_x64", "cloud_gpu"]},
+      "runtime": {"macos": "Ruby 4.0", "linux": "Ruby 4.0", "windows": "Ruby 4.0", "cloud_gpu": "Ruby 4.0"}
+    },
+    "r": {
+      "name": "R", "toolchain": "r", "extensions": [".r"],
+      "maturity": ["stable", "the established statistics language"],
+      "sources": [{"url": "https://cran.r-project.org/bin/macosx/", "checked": "2026-12-23"}],
+      "footprint": {"native": [50, 30, 100]},
+      "scores": {
+        "speed": [2, "vectorised code is fine; loops are slow"],
+        "memory": [2, "copy on modify data"],
+        "startup": [2, "interpreter and packages"],
+        "package_size": [1, "large runtime"],
+        "correctness": [2, "dynamic typing"],
+        "development_speed": [4, "quick for statistics and plots"],
+        "maintainability": [2, "script style code is common"],
+        "concurrency": [1, "single threaded by default"]
+      },
+      "targets": {"yes": ["macos_x64", "macos_arm64", "linux_x64", "linux_arm64", "windows_x64", "cloud_gpu"]},
+      "runtime": {"macos": "R 4.6", "linux": "R 4.6", "windows": "R 4.6", "cloud_gpu": "R 4.6"}
+    },
+    "mojo": {
+      "name": "Mojo", "toolchain": "mojo", "extensions": [".mojo"],
+      "maturity": ["young", "1.x released; ecosystem still forming"],
+      "sources": [{"url": "https://mojolang.org/docs/requirements/", "checked": "2026-12-23"}],
+      "scores": {
+        "speed": [5, "native code with SIMD and GPU support"],
+        "memory": [4, "ownership without a garbage collector"],
+        "startup": [4, "native binary"],
+        "package_size": [3, "ships runtime libraries"],
+        "correctness": [3, "strong types; young compiler"],
+        "development_speed": [2, "young libraries and tools"],
+        "maintainability": [2, "1.x is new and the ecosystem thin"],
+        "concurrency": [4, "built in parallelism"]
+      },
+      "targets": {"yes": ["linux_x64", "linux_arm64", "macos_arm64", "cloud_gpu"], "no": {"macos_x64": "Mojo on macOS needs Apple silicon", "windows_x64": "no native Windows support, only WSL", "browser": "Mojo targets Linux and Apple silicon", "ios": "Mojo targets Linux and Apple silicon", "android": "Mojo targets Linux and Apple silicon"}},
+      "cross": {"linux_x64": {"macos": "unknown: cross compiling Mojo from macOS is not covered"}, "linux_arm64": {"macos": "unknown: cross compiling Mojo from macOS is not covered"}},
+      "runtime": {"macos": "Mojo 1.3", "linux": "Mojo 1.3", "cloud_gpu": "Mojo 1.3 with MAX"}
+    },
     "rattle": {
       "name": "Rattle", "toolchain": "rattle", "extensions": [".rt"],
+      "maturity": ["preview", "unmaintained, unaudited research preview"],
+      "sources": [{"url": "https://github.com/anthropics/rattle/tree/3237c14", "checked": "2026-12-23"}],
+      "footprint": {"native": [0.1, 1, 1]},
       "scores": {
         "speed": [4, "claims parity with LLVM; unverified here"],
         "memory": [5, "Rust like ownership"],
@@ -323,14 +448,27 @@
       {"tool": "jdk", "languages": ["java", "kotlin"]},
       {"tool": "jdk", "targets": ["android"]},
       {"tool": "zig", "languages": ["zig"]},
+      {"tool": "mojo", "languages": ["mojo"]},
       {"tool": "flutter", "languages": ["dart"], "kinds": ["mobile_app", "desktop_app"], "targets": ["ios", "macos_x64", "macos_arm64"]},
       {"tool": "react-native", "languages": ["typescript", "javascript"], "kinds": ["mobile_app"], "targets": ["ios"]},
-      {"tool": "kotlin-multiplatform", "languages": ["kotlin"], "targets": ["ios"]}
+      {"tool": "kotlin-multiplatform", "languages": ["kotlin"], "targets": ["ios"]},
+      {"tool": "app-store", "kinds": ["mobile_app"], "targets": ["ios"]}
     ],
     "runs_needs": [
       {"tool": "dotnet", "languages": ["csharp"], "targets": ["macos_x64", "macos_arm64"]},
-      {"tool": "zig", "languages": ["zig"], "targets": ["macos_x64", "macos_arm64"]}
+      {"tool": "zig", "languages": ["zig"], "targets": ["macos_x64", "macos_arm64"]},
+      {"tool": "mojo", "languages": ["mojo"], "targets": ["macos_arm64"]}
     ]
+  },
+  "frameworks": {
+    "react-native": {"match": ["React Native", "react-native"], "folders": {"ios": [".swift", ".m", ".mm", ".h"], "android": [".kt", ".java"]}, "files": ["index.js"]},
+    "flutter": {"match": ["Flutter", "Flutter desktop", "flutter"], "folders": {"ios": [".swift", ".m", ".h"], "android": [".kt", ".java"], "macos": [".swift", ".m", ".h"], "windows": [".cpp", ".cc", ".h"], "linux": [".cc", ".cpp", ".h"]}},
+    "compose-multiplatform": {"match": ["Compose Multiplatform", "compose-multiplatform"], "folders": {"iosApp": [".swift"]}},
+    "tauri": {"match": ["Tauri", "tauri"], "folders": {"src-tauri": [".rs"]}},
+    "phoenix": {"match": ["Phoenix", "Phoenix Channels", "phoenix"], "folders": {"assets": [".js"]}},
+    "rails": {"match": ["Ruby on Rails", "rails"], "folders": {"app/javascript": [".js"]}},
+    "laravel": {"match": ["Laravel", "laravel"], "folders": {"resources/js": [".js"]}},
+    "asp.net": {"match": ["ASP.NET Core", "asp.net", "Blazor WebAssembly"], "folders": {"wwwroot": [".js"]}}
   },
   "kinds": {
     "browser_ui": {
@@ -350,7 +488,11 @@
         "csharp": [2, "Blazor WebAssembly"],
         "dart": [3, "Flutter web and Jaspr"],
         "elixir": {"no": "no practical in browser runtime"},
-        "julia": {"no": "no practical in browser runtime"}
+        "julia": {"no": "no practical in browser runtime"},
+        "php": {"no": "no practical in browser runtime"},
+        "ruby": {"no": "no practical in browser runtime"},
+        "r": {"no": "no practical in browser runtime"},
+        "mojo": {"no": "no practical in browser runtime"}
       },
       "scores": {
         "typescript": {"startup": [5, "runs in the browser with no runtime to ship"], "package_size": [4, "small bundles"]},
@@ -367,7 +509,45 @@
         "python": {"startup": [1, "loads a whole interpreter"], "package_size": [1, "loads a whole interpreter"]},
         "java": {"startup": [2, "transpiled runtime"], "package_size": [2, "transpiled runtime"]}
       },
+      "footprint": {"browser": {"dart": [1.5, 30, 100]}},
       "framework": {"typescript": "Vite (add Svelte only if the UI needs components)", "javascript": "Vite (add Svelte only if the UI needs components)", "rust": "Leptos", "dart": "Flutter web", "kotlin": "Compose for Web", "csharp": "Blazor WebAssembly"}
+    },
+    "website": {
+      "ecosystem_weight": [8, "web frameworks and content tooling decide"],
+      "fit": {
+        "typescript": [5, "Astro, Next.js and the widest web tooling"],
+        "javascript": [4, "the same tooling without types"],
+        "php": [5, "WordPress and Laravel run much of the web"],
+        "python": [4, "Django"],
+        "ruby": [4, "Rails and Jekyll"],
+        "elixir": [4, "Phoenix LiveView"],
+        "go": [3, "Hugo and solid servers"],
+        "java": [3, "Spring"],
+        "csharp": [3, "ASP.NET Core and Razor"],
+        "rust": [2, "young web frameworks"],
+        "kotlin": [2, "Ktor"],
+        "dart": [2, "Jaspr"],
+        "swift": [1, "few site tools"],
+        "r": [1, "Quarto documents"],
+        "c": {"no": "far too low level for websites"},
+        "cpp": {"no": "far too low level for websites"},
+        "zig": {"no": "far too low level for websites"},
+        "julia": {"no": "no website tooling"},
+        "mojo": {"no": "no web ecosystem"}
+      },
+      "fit_by_target": {
+        "browser": {
+          "python": {"no": "a browser only site has no Python server"},
+          "go": [2, "Hugo static sites"]
+        }
+      },
+      "scores_by_target": {
+        "browser": {
+          "typescript": {"startup": [5, "static pages load fast"], "package_size": [4, "little client JavaScript with Astro"]},
+          "javascript": {"startup": [5, "static pages load fast"], "package_size": [4, "little client JavaScript with Astro"]}
+        }
+      },
+      "framework": {"typescript": "Astro", "javascript": "Astro", "php": "Laravel", "python": "Django", "ruby": "Ruby on Rails", "elixir": "Phoenix", "go": "Hugo or net/http", "java": "Spring Boot", "csharp": "ASP.NET Core", "rust": "axum", "kotlin": "Ktor", "dart": "Jaspr", "swift": "Vapor"}
     },
     "mobile_app": {
       "ecosystem_weight": [8, "platform UI frameworks decide"],
@@ -386,7 +566,11 @@
         "python": [1, "BeeWare is niche"],
         "java": {"no": "no Java UI runtime on iOS"},
         "elixir": {"no": "no mobile UI framework"},
-        "julia": {"no": "no mobile runtime"}
+        "julia": {"no": "no mobile runtime"},
+        "php": {"no": "no mobile UI framework"},
+        "ruby": {"no": "no mobile UI framework"},
+        "r": {"no": "no mobile UI framework"},
+        "mojo": {"no": "no mobile UI framework"}
       },
       "fit_by_target": {
         "android": {
@@ -413,13 +597,7 @@
         }
       },
       "framework": {"swift": "SwiftUI", "typescript": "React Native", "javascript": "React Native", "dart": "Flutter", "kotlin": "Compose Multiplatform", "java": "Android SDK", "csharp": ".NET MAUI"},
-      "framework_by_target": {"android": {"kotlin": "Jetpack Compose"}},
-      "platform_dirs": {
-        "typescript": {"ios": [".swift", ".m", ".mm", ".h"], "android": [".kt", ".java"]},
-        "javascript": {"ios": [".swift", ".m", ".mm", ".h"], "android": [".kt", ".java"]},
-        "dart": {"ios": [".swift", ".m", ".h"], "android": [".kt", ".java"]},
-        "kotlin": {"iosApp": [".swift"]}
-      }
+      "framework_by_target": {"android": {"kotlin": "Jetpack Compose"}}
     },
     "desktop_app": {
       "ecosystem_weight": [7, "desktop UI toolkits matter a lot"],
@@ -438,7 +616,11 @@
         "go": [1, "few maintained GUI toolkits"],
         "zig": [1, "bindings only"],
         "elixir": [1, "niche desktop support"],
-        "julia": {"no": "no desktop UI stack"}
+        "julia": {"no": "no desktop UI stack"},
+        "php": {"no": "no desktop UI stack"},
+        "ruby": [1, "few maintained GUI toolkits"],
+        "r": [1, "a wrapped web app at best"],
+        "mojo": {"no": "no desktop UI stack"}
       },
       "fit_by_target": {
         "windows_x64": {
@@ -471,9 +653,89 @@
         "java": {"memory": [2, "JVM plus toolkit"], "startup": [2, "JVM start"], "package_size": [2, "bundles a JVM"]},
         "kotlin": {"memory": [2, "JVM plus toolkit"], "startup": [2, "JVM start"], "package_size": [2, "bundles a JVM"]}
       },
+      "footprint": {"native": {"typescript": [90, 120, 500], "javascript": [90, 120, 500], "python": [40, 40, 200], "dart": [20, 60, 200], "java": [40, 80, 300], "kotlin": [40, 80, 300]}},
       "framework": {"swift": "SwiftUI with AppKit", "rust": "egui", "typescript": "Electron", "javascript": "Electron", "cpp": "Qt 6", "python": "PySide6", "dart": "Flutter desktop", "csharp": "Avalonia", "java": "JavaFX", "kotlin": "Compose Desktop", "c": "GTK 4"},
-      "framework_by_target": {"windows_x64": {"csharp": "WinUI 3"}},
-      "platform_dirs": {"dart": {"macos": [".swift", ".m", ".h"], "windows": [".cpp", ".cc", ".h"], "linux": [".cc", ".cpp", ".h"]}}
+      "framework_by_target": {"windows_x64": {"csharp": "WinUI 3"}}
+    },
+    "browser_extension": {
+      "ecosystem_weight": [10, "only the web extension APIs exist"],
+      "fit": {
+        "typescript": [5, "typed web extension APIs"],
+        "javascript": [5, "the native extension language"],
+        "rust": [1, "WebAssembly helpers only"],
+        "c": [1, "WebAssembly helpers only"],
+        "cpp": [1, "WebAssembly helpers only"],
+        "zig": [1, "WebAssembly helpers only"],
+        "go": [1, "WebAssembly helpers only"],
+        "python": {"no": "no browser extension runtime"},
+        "swift": {"no": "no browser extension runtime"},
+        "kotlin": {"no": "no browser extension runtime"},
+        "java": {"no": "no browser extension runtime"},
+        "csharp": {"no": "no browser extension runtime"},
+        "dart": {"no": "no browser extension runtime"},
+        "elixir": {"no": "no browser extension runtime"},
+        "julia": {"no": "no browser extension runtime"},
+        "php": {"no": "no browser extension runtime"},
+        "ruby": {"no": "no browser extension runtime"},
+        "r": {"no": "no browser extension runtime"},
+        "mojo": {"no": "no browser extension runtime"}
+      },
+      "scores": {
+        "typescript": {"startup": [5, "no runtime to ship"], "package_size": [5, "small scripts"]},
+        "javascript": {"startup": [5, "no runtime to ship"], "package_size": [5, "small scripts"]}
+      },
+      "framework": {"typescript": "WXT", "javascript": "WXT"}
+    },
+    "game": {
+      "ecosystem_weight": [12, "engines and graphics libraries decide"],
+      "needs": ["gui"],
+      "fit": {
+        "cpp": [5, "Unreal, SDL and most engines"],
+        "csharp": [5, "Unity and Godot"],
+        "c": [3, "SDL and raylib"],
+        "rust": [3, "Bevy is promising but young"],
+        "swift": [3, "SpriteKit and Metal on Apple"],
+        "java": [3, "libGDX"],
+        "kotlin": [3, "libGDX"],
+        "typescript": [2, "web games with Phaser"],
+        "javascript": [2, "web games"],
+        "dart": [2, "Flame"],
+        "go": [2, "Ebitengine"],
+        "zig": [2, "bindings to C libraries"],
+        "python": [2, "pygame prototypes"],
+        "ruby": [1, "niche engines"],
+        "julia": [1, "no game tooling"],
+        "mojo": [1, "no game libraries"],
+        "elixir": {"no": "no game client stack"},
+        "php": {"no": "no game client stack"},
+        "r": {"no": "no game client stack"}
+      },
+      "fit_by_target": {
+        "browser": {
+          "typescript": [5, "Phaser and Three.js"],
+          "javascript": [4, "Phaser without types"],
+          "rust": [3, "Bevy compiles to WebAssembly"],
+          "cpp": [2, "Emscripten ports"],
+          "c": [2, "Emscripten ports"],
+          "csharp": [2, "Unity web builds"],
+          "python": [1, "pygame on Pyodide"]
+        },
+        "ios": {"swift": [5, "SpriteKit and Metal"]},
+        "linux_x64": {"swift": {"no": "SpriteKit is Apple only"}},
+        "linux_arm64": {"swift": {"no": "SpriteKit is Apple only"}},
+        "windows_x64": {"swift": {"no": "SpriteKit is Apple only"}}
+      },
+      "scores_by_target": {
+        "browser": {
+          "typescript": {"startup": [5, "no runtime to ship"], "package_size": [4, "small bundles"]},
+          "javascript": {"startup": [5, "no runtime to ship"], "package_size": [4, "small bundles"]},
+          "rust": {"startup": [3, "WebAssembly loads before running"], "package_size": [3, "WebAssembly bundle"]},
+          "cpp": {"startup": [3, "WebAssembly loads before running"], "package_size": [3, "WebAssembly bundle"]},
+          "c": {"startup": [3, "WebAssembly loads before running"], "package_size": [3, "WebAssembly bundle"]},
+          "csharp": {"startup": [1, "downloads the runtime"], "package_size": [1, "ships the runtime"]}
+        }
+      },
+      "framework": {"cpp": "SDL 3", "csharp": "Godot", "c": "raylib", "rust": "Bevy", "swift": "SpriteKit", "java": "libGDX", "kotlin": "libGDX", "typescript": "Phaser", "javascript": "Phaser", "dart": "Flame", "go": "Ebitengine", "python": "pygame"}
     },
     "api_service": {
       "ecosystem_weight": [5, "server libraries matter; most languages serve HTTP well"],
@@ -493,9 +755,13 @@
         "csharp": [5, "ASP.NET Core"],
         "dart": [2, "few server libraries"],
         "elixir": [4, "Phoenix"],
-        "julia": [1, "not built for web services"]
+        "julia": [1, "not built for web services"],
+        "php": [4, "Laravel and Symfony"],
+        "ruby": [4, "Rails and Sinatra"],
+        "r": [1, "plumber for analytics APIs"],
+        "mojo": [1, "no web framework ecosystem"]
       },
-      "framework": {"typescript": "Fastify", "javascript": "Fastify", "python": "FastAPI", "java": "Spring Boot", "kotlin": "Ktor", "csharp": "ASP.NET Core", "rust": "axum", "elixir": "Phoenix", "swift": "Vapor"}
+      "framework": {"typescript": "Fastify", "javascript": "Fastify", "python": "FastAPI", "java": "Spring Boot", "kotlin": "Ktor", "csharp": "ASP.NET Core", "rust": "axum", "elixir": "Phoenix", "swift": "Vapor", "php": "Laravel", "ruby": "Ruby on Rails"}
     },
     "database_app": {
       "ecosystem_weight": [8, "drivers, migrations and query tooling decide"],
@@ -515,7 +781,11 @@
         "csharp": [4, "Entity Framework Core"],
         "dart": [3, "drift for SQLite"],
         "elixir": [4, "Ecto"],
-        "julia": [2, "basic drivers"]
+        "julia": [2, "basic drivers"],
+        "php": [4, "Eloquent and Doctrine"],
+        "ruby": [4, "Active Record"],
+        "r": [1, "analysis only"],
+        "mojo": [1, "no database ecosystem"]
       },
       "scores": {
         "python": {"speed": [3, "queries run in the database"]},
@@ -526,9 +796,11 @@
         "c": {"speed": [4, "queries run in the database"]},
         "cpp": {"speed": [4, "queries run in the database"]},
         "zig": {"speed": [4, "queries run in the database"]},
-        "elixir": {"speed": [3, "queries run in the database"]}
+        "elixir": {"speed": [3, "queries run in the database"]},
+        "php": {"speed": [3, "queries run in the database"]},
+        "ruby": {"speed": [3, "queries run in the database"]}
       },
-      "framework": {"typescript": "Drizzle ORM", "javascript": "Drizzle ORM", "python": "SQLAlchemy", "go": "sqlc", "csharp": "Entity Framework Core", "java": "Spring Data JDBC", "kotlin": "Exposed", "elixir": "Ecto", "rust": "sqlx", "swift": "GRDB", "dart": "drift"}
+      "framework": {"typescript": "Drizzle ORM", "javascript": "Drizzle ORM", "python": "SQLAlchemy", "go": "sqlc", "csharp": "Entity Framework Core", "java": "Spring Data JDBC", "kotlin": "Exposed", "elixir": "Ecto", "rust": "sqlx", "swift": "GRDB", "dart": "drift", "php": "Laravel", "ruby": "Ruby on Rails"}
     },
     "realtime_service": {
       "ecosystem_weight": [5, "connection handling and libraries"],
@@ -548,9 +820,77 @@
         "csharp": [4, "SignalR"],
         "dart": [2, "few server libraries"],
         "elixir": [5, "BEAM was built for this; Phoenix Channels"],
-        "julia": [1, "not built for services"]
+        "julia": [1, "not built for services"],
+        "php": [2, "needs an async runtime"],
+        "ruby": [2, "Action Cable with limited scale"],
+        "r": {"no": "not built for services"},
+        "mojo": [1, "no networking ecosystem"]
       },
       "framework": {"typescript": "ws", "javascript": "ws", "elixir": "Phoenix Channels", "rust": "tokio with axum", "java": "Netty", "kotlin": "Ktor", "csharp": "SignalR", "python": "asyncio with websockets"}
+    },
+    "llm_agent": {
+      "ecosystem_weight": [12, "model SDKs, tool protocols and agent libraries decide"],
+      "needs": ["networking"],
+      "fit": {
+        "python": [5, "official SDKs and the largest agent ecosystem"],
+        "typescript": [5, "official SDKs and the AI SDK"],
+        "javascript": [4, "the same SDKs without types"],
+        "go": [3, "official SDKs; fewer agent libraries"],
+        "java": [3, "official SDKs and Spring AI"],
+        "kotlin": [3, "the JVM SDKs"],
+        "csharp": [3, "official SDKs and Semantic Kernel"],
+        "rust": [2, "community SDKs"],
+        "ruby": [2, "official SDKs; small agent ecosystem"],
+        "php": [2, "official SDK; small agent ecosystem"],
+        "elixir": [2, "community libraries"],
+        "swift": [1, "community SDKs"],
+        "c": [1, "raw HTTP only"],
+        "cpp": [1, "raw HTTP only"],
+        "zig": [1, "raw HTTP only"],
+        "dart": [1, "community packages"],
+        "julia": [1, "community packages"],
+        "r": [1, "community packages"],
+        "mojo": [1, "no agent libraries"]
+      },
+      "scores": {
+        "python": {"speed": [3, "time is spent waiting on the model"]},
+        "typescript": {"speed": [3, "time is spent waiting on the model"]},
+        "javascript": {"speed": [3, "time is spent waiting on the model"]},
+        "go": {"speed": [3, "time is spent waiting on the model"]},
+        "rust": {"speed": [3, "time is spent waiting on the model"]},
+        "ruby": {"speed": [3, "time is spent waiting on the model"]},
+        "php": {"speed": [3, "time is spent waiting on the model"]}
+      },
+      "framework": {"python": "the provider SDK", "typescript": "the provider SDK or AI SDK", "javascript": "the provider SDK or AI SDK", "java": "Spring AI", "csharp": "Semantic Kernel"}
+    },
+    "data_pipeline": {
+      "ecosystem_weight": [8, "connectors, dataframe and orchestration libraries decide"],
+      "needs": ["file_io"],
+      "fit": {
+        "python": [5, "pandas, Polars, Airflow and dbt"],
+        "java": [4, "Spark, Flink and Kafka Streams"],
+        "r": [4, "statistics and reporting"],
+        "kotlin": [3, "the JVM data stack"],
+        "go": [3, "efficient custom ETL; fewer data libraries"],
+        "rust": [3, "Polars and DataFusion"],
+        "elixir": [3, "Broadway for streaming ingestion"],
+        "julia": [3, "numerical data work"],
+        "typescript": [2, "thin data tooling"],
+        "javascript": [2, "thin data tooling"],
+        "cpp": [2, "engine internals only"],
+        "csharp": [2, "fewer data tools"],
+        "ruby": [2, "small ETL libraries"],
+        "swift": [1, "little data tooling"],
+        "c": [1, "far too low level"],
+        "zig": [1, "far too low level"],
+        "php": [1, "web centric"],
+        "mojo": [1, "no data ecosystem"],
+        "dart": {"no": "no data tooling"}
+      },
+      "scores": {
+        "python": {"speed": [3, "vectorised libraries do the heavy work"]}
+      },
+      "framework": {"python": "Polars or pandas", "java": "Apache Spark", "rust": "Polars", "elixir": "Broadway", "r": "tidyverse"}
     },
     "compute_engine": {
       "ecosystem_weight": [4, "language performance matters more than libraries"],
@@ -569,7 +909,11 @@
         "csharp": [3, "SIMD through System.Numerics"],
         "dart": [2, "not designed for numerics"],
         "elixir": [1, "not for heavy computation"],
-        "julia": [5, "designed for numerical work"]
+        "julia": [5, "designed for numerical work"],
+        "php": [1, "not for heavy computation"],
+        "ruby": [1, "not for heavy computation"],
+        "r": [2, "vectorised statistics only"],
+        "mojo": [4, "built for SIMD and GPU kernels; young"]
       },
       "framework": {}
     },
@@ -590,7 +934,11 @@
         "csharp": [2, "TorchSharp"],
         "dart": {"no": "no training libraries"},
         "elixir": [2, "Nx and Axon"],
-        "julia": [3, "Flux and SciML"]
+        "julia": [3, "Flux and SciML"],
+        "php": {"no": "no training libraries"},
+        "ruby": [1, "bindings only"],
+        "r": [2, "torch and keras bindings"],
+        "mojo": [2, "MAX targets models; training support is young"]
       },
       "scores": {"python": {"speed": [4, "heavy work runs in CUDA and C++ kernels"], "memory": [3, "tensors live in native memory"]}},
       "framework": {"python": "PyTorch", "julia": "Flux", "cpp": "LibTorch", "rust": "Candle", "elixir": "Nx"}
@@ -612,14 +960,18 @@
         "csharp": [3, "ONNX Runtime"],
         "dart": [2, "on device plugins"],
         "elixir": [2, "Nx and Bumblebee"],
-        "julia": [2, "small inference ecosystem"]
+        "julia": [2, "small inference ecosystem"],
+        "php": [1, "few runtime bindings"],
+        "ruby": [1, "few runtime bindings"],
+        "r": [1, "bindings only"],
+        "mojo": [3, "MAX serves models; Linux or Apple silicon only"]
       },
       "fit_by_target": {
         "ios": {"swift": [5, "Core ML"]},
         "android": {"kotlin": [4, "LiteRT"]}
       },
       "scores": {"python": {"speed": [3, "native kernels; Python adds per request overhead"]}},
-      "framework": {"python": "PyTorch or ONNX Runtime", "cpp": "ONNX Runtime", "rust": "ort", "swift": "Core ML", "csharp": "ONNX Runtime", "typescript": "ONNX Runtime", "javascript": "ONNX Runtime"}
+      "framework": {"python": "PyTorch or ONNX Runtime", "cpp": "ONNX Runtime", "rust": "ort", "swift": "Core ML", "csharp": "ONNX Runtime", "typescript": "ONNX Runtime", "javascript": "ONNX Runtime", "mojo": "MAX"}
     },
     "cli_or_helper": {
       "ecosystem_weight": [4, "small tools need little beyond a standard library"],
@@ -638,7 +990,11 @@
         "csharp": [3, ".NET native AOT"],
         "dart": [2, "few system libraries"],
         "elixir": [1, "BEAM is built for services"],
-        "julia": [1, "compile latency hurts small tools"]
+        "julia": [1, "compile latency hurts small tools"],
+        "php": [2, "needs PHP installed"],
+        "ruby": [3, "good scripting standard library"],
+        "r": [1, "heavy runtime for a tool"],
+        "mojo": [1, "young ecosystem"]
       },
       "scores": {
         "typescript": {"package_size": [1, "needs a Node runtime installed"], "memory": [2, "V8 baseline"]},
@@ -666,7 +1022,11 @@
         "csharp": [3, "dotnet run scripts"],
         "dart": [2, "few automation libraries"],
         "elixir": [2, "not a scripting tool"],
-        "julia": [2, "compile latency"]
+        "julia": [2, "compile latency"],
+        "php": [2, "web centric scripting"],
+        "ruby": [3, "scripting and Rake"],
+        "r": [2, "report automation"],
+        "mojo": [1, "no automation libraries"]
       },
       "scores": {
         "go": {"development_speed": [3, "compile step and verbosity for scripts"]},
@@ -691,7 +1051,11 @@
         "csharp": [2, ".NET IoT"],
         "dart": [1, "rare on devices"],
         "elixir": [3, "Nerves"],
-        "julia": [1, "rare on devices"]
+        "julia": [1, "rare on devices"],
+        "php": {"no": "not for devices"},
+        "ruby": [1, "mruby only"],
+        "r": {"no": "not for devices"},
+        "mojo": [1, "no board support"]
       },
       "scores": {
         "python": {"memory": [2, "interpreter overhead"], "package_size": [1, "needs an interpreter"]},
@@ -707,25 +1071,32 @@
     "scikit-learn": {"yes": ["python"], "only": true, "native": true},
     "jax": {"yes": ["python"], "only": true, "native": true, "framework": true},
     "transformers": {"yes": ["python"], "only": true, "native": true},
-    "pytorch": {"yes": ["python", "cpp"], "native": true, "framework": true},
-    "tensorflow": {"yes": ["python", "cpp", "java"], "native": true, "framework": true},
-    "polars": {"yes": ["python", "rust", "typescript", "javascript"], "native": true},
-    "duckdb": {"yes": ["python", "cpp", "c", "rust", "go", "java", "kotlin", "typescript", "javascript", "julia"], "native": true},
+    "pytorch": {"yes": ["python", "cpp", "r"], "native": true, "framework": true},
+    "tensorflow": {"yes": ["python", "cpp", "java", "r"], "native": true, "framework": true},
+    "polars": {"yes": ["python", "rust", "typescript", "javascript", "r"], "native": true},
+    "duckdb": {"yes": ["python", "cpp", "c", "rust", "go", "java", "kotlin", "typescript", "javascript", "julia", "r"], "native": true},
     "opencv": {"yes": ["python", "cpp", "java"], "native": true},
     "ffmpeg": {"yes": ["c", "cpp", "python"], "native": true},
     "llama.cpp": {"yes": ["cpp", "c", "python"], "native": true, "framework": true},
     "onnxruntime": {"yes": ["cpp", "c", "python", "csharp", "java", "kotlin", "typescript", "javascript", "swift"], "native": true, "framework": true},
     "cuda": {"yes": ["cpp", "c", "python", "julia"], "native": true},
-    "sqlite": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "zig", "swift", "kotlin", "java", "csharp", "dart", "elixir", "julia"]},
-    "postgresql": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "zig", "swift", "kotlin", "java", "csharp", "dart", "elixir", "julia"]},
-    "mysql": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "swift", "kotlin", "java", "csharp", "dart", "elixir"]},
-    "redis": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "swift", "kotlin", "java", "csharp", "dart", "elixir"]},
-    "kafka": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "kotlin", "java", "csharp", "elixir"]},
-    "grpc": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "swift", "kotlin", "java", "csharp", "dart", "elixir"]},
-    "aws-sdk": {"yes": ["python", "typescript", "javascript", "go", "rust", "cpp", "swift", "kotlin", "java", "csharp"]},
-    "stripe": {"yes": ["python", "typescript", "javascript", "go", "java", "kotlin", "csharp"]},
-    "openai": {"yes": ["python", "typescript", "javascript", "go", "java", "kotlin", "csharp"]},
-    "anthropic": {"yes": ["python", "typescript", "javascript", "go", "java", "kotlin", "csharp"]},
+    "sqlite": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "zig", "swift", "kotlin", "java", "csharp", "dart", "elixir", "julia", "php", "ruby", "r"]},
+    "postgresql": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "zig", "swift", "kotlin", "java", "csharp", "dart", "elixir", "julia", "php", "ruby", "r"]},
+    "mysql": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "swift", "kotlin", "java", "csharp", "dart", "elixir", "php", "ruby", "r"]},
+    "redis": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "swift", "kotlin", "java", "csharp", "dart", "elixir", "php", "ruby"]},
+    "kafka": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "kotlin", "java", "csharp", "elixir", "php", "ruby"]},
+    "grpc": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "swift", "kotlin", "java", "csharp", "dart", "elixir", "php", "ruby"]},
+    "aws-sdk": {"yes": ["python", "typescript", "javascript", "go", "rust", "cpp", "swift", "kotlin", "java", "csharp", "php", "ruby"]},
+    "stripe": {"yes": ["python", "typescript", "javascript", "go", "java", "kotlin", "csharp", "php", "ruby"]},
+    "openai": {"yes": ["python", "typescript", "javascript", "go", "java", "kotlin", "csharp", "ruby"]},
+    "anthropic": {"yes": ["python", "typescript", "javascript", "go", "java", "kotlin", "csharp", "php", "ruby"]},
+    "mcp": {"yes": ["python", "typescript", "javascript", "go", "rust", "swift", "kotlin", "java", "csharp", "php", "ruby"]},
+    "langchain": {"yes": ["python", "typescript", "javascript"]},
+    "llamaindex": {"yes": ["python", "typescript", "javascript"]},
+    "ai-sdk": {"yes": ["typescript", "javascript"], "only": true, "framework": true},
+    "airflow": {"yes": ["python"], "only": true},
+    "spark": {"yes": ["python", "java", "kotlin", "r"], "framework": true},
+    "tidyverse": {"yes": ["r"], "only": true},
     "react": {"yes": ["typescript", "javascript"], "only": true, "framework": true},
     "vue": {"yes": ["typescript", "javascript"], "only": true, "framework": true},
     "svelte": {"yes": ["typescript", "javascript"], "only": true, "framework": true},
@@ -735,10 +1106,11 @@
     "fastify": {"yes": ["typescript", "javascript"], "only": true, "framework": true},
     "three.js": {"yes": ["typescript", "javascript"], "only": true},
     "d3": {"yes": ["typescript", "javascript"], "only": true},
+    "phaser": {"yes": ["typescript", "javascript"], "only": true, "framework": true},
     "prisma": {"yes": ["typescript", "javascript"], "only": true},
     "drizzle": {"yes": ["typescript", "javascript"], "only": true},
     "electron": {"yes": ["typescript", "javascript"], "only": true, "framework": true},
-    "tauri": {"yes": ["rust", "typescript", "javascript"], "framework": true},
+    "tauri": {"yes": ["rust", "typescript", "javascript"], "framework": true, "footprint": {"native": {"typescript": [5, 30, 100], "javascript": [5, 30, 100]}}},
     "react-native": {"yes": ["typescript", "javascript"], "only": true, "framework": true},
     "flutter": {"yes": ["dart"], "only": true, "framework": true},
     "swiftui": {"yes": ["swift"], "only": true, "framework": true},
@@ -748,6 +1120,9 @@
     "metal": {"yes": ["swift", "cpp"]},
     "jetpack-compose": {"yes": ["kotlin"], "only": true, "framework": true},
     "compose-multiplatform": {"yes": ["kotlin"], "only": true, "framework": true},
+    "godot": {"yes": ["csharp", "cpp"], "framework": true},
+    "unity": {"yes": ["csharp"], "only": true, "framework": true},
+    "bevy": {"yes": ["rust"], "only": true, "framework": true},
     "qt": {"yes": ["cpp", "python"], "framework": true},
     "django": {"yes": ["python"], "only": true, "framework": true},
     "flask": {"yes": ["python"], "only": true, "framework": true},
@@ -755,6 +1130,9 @@
     "sqlalchemy": {"yes": ["python"], "only": true},
     "boto3": {"yes": ["python"], "only": true},
     "watchdog": {"yes": ["python"], "only": true},
+    "laravel": {"yes": ["php"], "only": true, "framework": true},
+    "symfony": {"yes": ["php"], "only": true, "framework": true},
+    "rails": {"yes": ["ruby"], "only": true, "framework": true},
     "phoenix": {"yes": ["elixir"], "only": true, "framework": true},
     "spring": {"yes": ["java", "kotlin"], "only": true, "framework": true},
     "asp.net": {"yes": ["csharp"], "only": true, "framework": true},
@@ -767,19 +1145,19 @@
     "notify": {"yes": ["rust"], "only": true}
   },
   "features": {
-    "file_watching": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "swift", "kotlin", "java", "csharp", "dart", "elixir", "julia"], "via": {"rust": "notify", "go": "fsnotify", "python": "watchdog", "typescript": "node:fs.watch", "javascript": "node:fs.watch", "swift": "FSEvents", "csharp": "FileSystemWatcher"}},
-    "file_io": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "zig", "swift", "kotlin", "java", "csharp", "dart", "elixir", "julia", "rattle"]},
-    "background_service": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "zig", "swift", "kotlin", "java", "csharp", "dart", "elixir", "julia"]},
-    "process": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "zig", "swift", "kotlin", "java", "csharp", "dart", "elixir", "julia"], "no": {"rattle": "the Rattle standard library cannot start a process"}},
-    "networking": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "zig", "swift", "kotlin", "java", "csharp", "dart", "elixir", "julia"]},
-    "http_server": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "zig", "swift", "kotlin", "java", "csharp", "dart", "elixir", "julia"]},
-    "websockets": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "swift", "kotlin", "java", "csharp", "dart", "elixir", "julia"]},
-    "database_drivers": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "swift", "kotlin", "java", "csharp", "dart", "elixir", "julia"], "no": {"rattle": "Rattle has no database drivers or package registry"}},
-    "threads": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "zig", "swift", "kotlin", "java", "csharp", "dart", "elixir", "julia", "rattle"]},
-    "simd": {"yes": ["c", "cpp", "rust", "zig", "swift", "csharp", "julia", "rattle"]},
+    "file_watching": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "swift", "kotlin", "java", "csharp", "dart", "elixir", "julia", "ruby"], "via": {"rust": "notify", "go": "fsnotify", "python": "watchdog", "typescript": "node:fs.watch", "javascript": "node:fs.watch", "swift": "FSEvents", "csharp": "FileSystemWatcher", "ruby": "the listen gem"}},
+    "file_io": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "zig", "swift", "kotlin", "java", "csharp", "dart", "elixir", "julia", "php", "ruby", "r", "mojo", "rattle"]},
+    "background_service": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "zig", "swift", "kotlin", "java", "csharp", "dart", "elixir", "julia", "php", "ruby"]},
+    "process": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "zig", "swift", "kotlin", "java", "csharp", "dart", "elixir", "julia", "php", "ruby", "r"], "no": {"rattle": "the Rattle standard library cannot start a process"}},
+    "networking": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "zig", "swift", "kotlin", "java", "csharp", "dart", "elixir", "julia", "php", "ruby", "r"]},
+    "http_server": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "zig", "swift", "kotlin", "java", "csharp", "dart", "elixir", "julia", "php", "ruby", "r"]},
+    "websockets": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "swift", "kotlin", "java", "csharp", "dart", "elixir", "julia", "php", "ruby"]},
+    "database_drivers": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "swift", "kotlin", "java", "csharp", "dart", "elixir", "julia", "php", "ruby", "r"], "no": {"rattle": "Rattle has no database drivers or package registry"}},
+    "threads": {"yes": ["python", "typescript", "javascript", "go", "rust", "c", "cpp", "zig", "swift", "kotlin", "java", "csharp", "dart", "elixir", "julia", "ruby", "mojo", "rattle"]},
+    "simd": {"yes": ["c", "cpp", "rust", "zig", "swift", "csharp", "julia", "mojo", "rattle"]},
     "mmap": {"yes": ["python", "go", "rust", "c", "cpp", "zig", "swift", "java", "kotlin", "csharp", "julia"], "no": {"rattle": "the Rattle standard library has no mmap"}},
     "io_uring": {"yes": ["c", "cpp", "rust", "zig"], "no": {"rattle": "the Rattle standard library has no io_uring"}},
-    "gpu": {"yes": ["python", "cpp", "c", "julia"]},
+    "gpu": {"yes": ["python", "cpp", "c", "julia", "mojo"]},
     "cuda": {"yes": ["python", "cpp", "c", "julia"]},
     "metal": {"yes": ["swift", "cpp"]},
     "gui": {"yes": ["swift", "typescript", "javascript", "csharp", "kotlin", "java", "dart", "python", "cpp", "rust", "c"], "no": {"rattle": "Rattle has no GUI libraries"}},
@@ -796,7 +1174,7 @@
     "arkit": {"yes": ["swift"]},
     "widgets": {"yes": ["swift"]},
     "gpio": {"yes": ["c", "cpp", "rust", "python", "go", "zig"]},
-    "no_gc": {"yes": ["rust", "c", "cpp", "zig", "rattle"], "no": {"python": "reference counting and garbage collection", "go": "garbage collected", "java": "garbage collected", "kotlin": "garbage collected", "csharp": "garbage collected", "typescript": "garbage collected", "javascript": "garbage collected", "dart": "garbage collected", "elixir": "garbage collected", "julia": "garbage collected"}},
+    "no_gc": {"yes": ["rust", "c", "cpp", "zig", "mojo", "rattle"], "no": {"python": "reference counting and garbage collection", "go": "garbage collected", "java": "garbage collected", "kotlin": "garbage collected", "csharp": "garbage collected", "typescript": "garbage collected", "javascript": "garbage collected", "dart": "garbage collected", "elixir": "garbage collected", "julia": "garbage collected", "php": "garbage collected", "ruby": "garbage collected", "r": "garbage collected"}},
     "webassembly": {"yes": ["rust", "c", "cpp", "zig", "go", "csharp", "kotlin", "dart"]}
   },
   "rattle": {
@@ -806,8 +1184,12 @@
     "critical_correctness": 5,
     "unsuited": {
       "browser_ui": "UI work; Rattle has no browser or GUI target",
+      "website": "web pages and servers need libraries Rattle does not have",
       "mobile_app": "Rattle targets x86-64 Linux only",
       "desktop_app": "Rattle has no GUI libraries",
+      "browser_extension": "Rattle has no browser target",
+      "game": "games need graphics and input libraries Rattle does not have",
+      "llm_agent": "needs model SDKs and Rattle has no package registry",
       "model_training": "needs mature ML libraries and Rattle has no package registry",
       "model_inference": "needs mature ML runtimes and Rattle has no package registry",
       "automation": "scripting glue where development speed matters more than proofs",

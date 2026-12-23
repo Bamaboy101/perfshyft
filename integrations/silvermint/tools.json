@@ -1,33 +1,11 @@
 [
   {
     "name": "perfshyft_schema",
-    "description": "The typed evaluation to fill in before choosing a language.",
-    "inputSchema": {
-      "type": "object",
-      "properties": {},
-      "additionalProperties": false
-    },
-    "annotations": {
-      "readOnlyHint": true,
-      "destructiveHint": false,
-      "idempotentHint": true,
-      "openWorldHint": false
-    }
-  },
-  {
-    "name": "perfshyft_decide",
-    "description": "Choose a language per component from an evaluation. Short result by default; full=true adds all scores, removed languages and allowed file extensions (needed to save or check).",
+    "description": "The evaluation to fill in before choosing a language. full=true: JSON Schema.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "evaluation"
-      ],
       "properties": {
-        "evaluation": {
-          "type": "object",
-          "description": "matches the perfshyft_schema result"
-        },
         "full": {
           "type": "boolean",
           "default": false
@@ -42,15 +20,38 @@
     }
   },
   {
+    "name": "perfshyft_decide",
+    "description": "Choose a language per component from an evaluation. Short result by default; full=true adds all scores, removed languages and allowed file extensions (needed to check paths).",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "evaluation": {
+          "type": "object",
+          "description": "matches the perfshyft_schema result"
+        },
+        "full": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "evaluation"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "perfshyft_check",
     "description": "Whether a proposed source file path is allowed by a full decision.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "decision",
-        "path"
-      ],
       "properties": {
         "decision": {
           "type": "object",
@@ -60,7 +61,11 @@
           "type": "string",
           "description": "path relative to the project root"
         }
-      }
+      },
+      "required": [
+        "decision",
+        "path"
+      ]
     },
     "annotations": {
       "readOnlyHint": true,
@@ -71,11 +76,16 @@
   },
   {
     "name": "perfshyft_doctor",
-    "description": "This machine, installed tools and version limits.",
+    "description": "This machine and the last tool test results. full=true adds paths and limits.",
     "inputSchema": {
       "type": "object",
-      "properties": {},
-      "additionalProperties": false
+      "additionalProperties": false,
+      "properties": {
+        "full": {
+          "type": "boolean",
+          "default": false
+        }
+      }
     },
     "annotations": {
       "readOnlyHint": true,

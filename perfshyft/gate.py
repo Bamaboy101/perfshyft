@@ -1,4 +1,4 @@
-"""The decision file and the per-file gate that enforces it."""
+"""The decision file, the per-file gate that enforces it and the audit that checks a project."""
 
 from __future__ import annotations
 
@@ -7,17 +7,25 @@ import difflib
 import fnmatch
 import json
 import os
-import tempfile
+import secrets
 from pathlib import Path
 
-from .engine import decide, language_name, load_data
+from . import store
+from .engine import language_name, load_data
+from .machine import decide_here
 from .schema import clean_path
 
 DECISION_FILE = "perfshyft.decision.json"
 # Never gated or counted: installed dependencies and compiler output.
 VENDORED = {"node_modules", "vendor", "venv", ".venv", "__pycache__", "target", "Pods", "DerivedData", "zig-out"}
 SCAN_SKIP = VENDORED | {"build", "dist"}
+AUDIT_SKIP = SCAN_SKIP | {
+    ".git", ".hg", ".svn", ".build", ".swiftpm", ".dart_tool", ".gradle", ".next", ".nuxt", ".svelte-kit", ".output",
+    "obj", "out", "coverage", "zig-cache", ".zig-cache", ".cache", ".pytest_cache", ".mypy_cache", ".ruff_cache",
+    ".tox", "bower_components", "Carthage",
+}
 SCAN_LIMIT = 5000
+_LISTED = 200
 
 
 class GateError(Exception):
@@ -71,7 +79,10 @@ def evaluate_path(decision: dict, rel: str) -> dict:
     ext = os.path.splitext(parts[-1])[1].lower()
     scope = ", ".join(sorted({e["path"] for e in inside}))
     scope = "this project" if scope == "." else scope
-    if "*" in extensions or ext in extensions:
+    required = any(
+        (rel if e["path"] == "." else rel.removeprefix(e["path"] + "/")) in e.get("files", ()) for e in inside
+    )
+    if required or "*" in extensions or ext in extensions:
         return _verdict(True, f"{language_name(lang)} is allowed in {scope}", language=language_name(lang))
     who = {name for e in inside for name in e.get("components", [])}
     uses = sorted({c["language"] for c in decision.get("choices", []) if c.get("component") in who and c.get("language")}
@@ -86,17 +97,20 @@ def evaluate_path(decision: dict, rel: str) -> dict:
     )
 
 
+def _temp_folders() -> list[Path]:
+    # Read TMPDIR instead of tempfile.gettempdir(), which writes a probe file there.
+    return [Path(p) for p in ("/tmp", "/var/folders", os.environ.get("TMPDIR")) if p]
+
+
 def _shared_folders() -> set[Path]:
     home = Path.home().resolve()
-    folders = [home, Path("/"), Path("/tmp"), Path(tempfile.gettempdir()), home / "Desktop",
-               home / "Documents", home / "Downloads"]
+    folders = [home, Path("/"), *_temp_folders(), home / "Desktop", home / "Documents", home / "Downloads"]
     return {f.resolve() for f in folders}
 
 
 def _scratch_or_tool_config(path: Path) -> bool:
     """Temporary files and tool configuration are not projects."""
-    temp = [Path("/tmp"), Path("/var/folders"), Path(tempfile.gettempdir())]
-    if any(path.is_relative_to(root.resolve()) for root in temp):
+    if any(path.is_relative_to(root.resolve()) for root in _temp_folders()):
         return True
     home = Path.home().resolve()
     if not path.is_relative_to(home):
@@ -106,10 +120,11 @@ def _scratch_or_tool_config(path: Path) -> bool:
 
 
 def _ancestors(folder: Path):
-    """The folder and its parents, stopping below the home directory and the filesystem root."""
+    """The folder and its parents, stopping below home, the root or a GIT_CEILING_DIRECTORIES entry."""
     home = Path.home().resolve()
+    ceilings = {Path(p).resolve() for p in os.environ.get("GIT_CEILING_DIRECTORIES", "").split(os.pathsep) if p}
     for current in (folder, *folder.parents):
-        if current == home or current == current.parent:
+        if current == home or current == current.parent or current in ceilings:
             return
         yield current
 
@@ -155,8 +170,16 @@ def read_decision(project: Path) -> dict:
     return decision
 
 
+def write_decision(project: Path, decision: dict) -> Path:
+    path = project / DECISION_FILE
+    store.write_text(path, json.dumps(decision, indent=2, ensure_ascii=False) + "\n")
+    return path
+
+
 def gate(project: str, file: str) -> dict:
     """Allow or block writing one file in a project."""
+    if store.is_off():
+        return _verdict(True, "PerfShyft is off; `perfshyft on` turns blocking back on", off=True)
     root = _directory(project)
     target = Path(file).expanduser()
     target = Path(os.path.realpath(target if target.is_absolute() else root / target))
@@ -185,45 +208,79 @@ def gate(project: str, file: str) -> dict:
     )
 
 
-def _view(decision: dict) -> list[str]:
+def audit(project: str) -> dict:
+    """Source files a saved decision does not allow, however they were created."""
+    root = _directory(project)
+    decisions = {root: read_decision(root)}
+    violations, checked = [], 0
+    for folder, dirs, files in os.walk(root):
+        dirs[:] = sorted(d for d in dirs if d not in AUDIT_SKIP)
+        here = Path(folder)
+        if here != root and DECISION_FILE in files:  # a nested project with its own decision
+            decisions[here] = read_decision(here)
+        owner = next(f for f in (here, *here.parents) if f in decisions)
+        for name in sorted(files):
+            if not source_language(name):
+                continue
+            checked += 1
+            verdict = evaluate_path(decisions[owner], (here / name).relative_to(owner).as_posix())
+            if not verdict["allowed"]:
+                violations.append({"path": (here / name).relative_to(root).as_posix(), "language": verdict["language"]})
+    out = {"ok": not violations, "checked": checked, "not_allowed": len(violations), "files": violations[:_LISTED]}
+    if len(violations) > _LISTED:
+        out["truncated"] = True
+    return out
+
+
+def _view(decision: dict) -> dict:
     """What a user needs to compare: inputs, choices and allowed files."""
-    view = {
+    return {
         "evaluation": decision.get("evaluation"),
-        "choices": [{k: c.get(k) for k in ("component", "language", "runtime", "path")}
-                    for c in decision.get("choices", [])],
+        "choices": [
+            {**{k: c.get(k) for k in ("component", "language", "runtime", "framework", "path")},
+             "rattle": (c.get("rattle") or {}).get("status")}
+            for c in decision.get("choices", [])
+        ],
         "allowed": decision.get("allowed"),
     }
+
+
+def _lines(view: dict) -> list[str]:
     return json.dumps(view, indent=2, ensure_ascii=False, sort_keys=True).splitlines()
-
-
-def _comparable(decision: dict) -> dict:
-    return {k: v for k, v in decision.items() if k not in ("date", "warnings")}
 
 
 _CHECKED = ("component", "language", "runtime", "runner_up", "clear_or_close", "path", "extensions")
 
 
-def save(decision: dict, project: str, approve: bool = False, today: dt.date | None = None) -> dict:
-    """Write a full decision into the project; never silently replace one."""
+def save(document: dict, project: str, approve: bool = False, today: dt.date | None = None) -> dict:
+    """Recalculate from the evaluation and write the full result; never silently replace one.
+
+    `document` is the evaluation, or a full decision whose evaluation is recalculated and compared.
+    """
     root = _directory(project)
     if root in _shared_folders():
         raise GateError(f"{project} is not a project folder: keep the decision in the reply; nothing was written")
-    choices = decision.get("choices") if isinstance(decision, dict) else None
-    if not isinstance(decision, dict) or "evaluation" not in decision or not isinstance(choices, list) or any(
-        "scores" not in c for c in choices
-    ):
-        raise GateError("save needs the full result: run `perfshyft decide --full`")
-    if decision.get("status") == "NOT_NEEDED":
-        return {"saved": False, "reason": "no code is needed, so there is nothing to save"}
+    claimed = None
+    if isinstance(document, dict) and "project" in document and "components" in document and "choices" not in document:
+        evaluation = document
+    elif isinstance(document, dict) and "evaluation" in document and isinstance(document.get("choices"), list) \
+            and all("scores" in c for c in document["choices"]):
+        evaluation, claimed = document["evaluation"], document
+    else:
+        raise GateError("save needs the evaluation (or a full decision): a short decision cannot be saved")
     data, _ = load_data()
-    if decision.get("data_version") != data["data_version"]:
-        raise GateError(f"decision made with data {decision.get('data_version')}; current is "
-                        f"{data['data_version']}: decide again")
-    fresh = decide(decision["evaluation"], today=today)
+    if claimed and claimed.get("data_version") != data["data_version"]:
+        raise GateError(f"decision made with data {claimed.get('data_version')}; current is "
+                        f"{data['data_version']}: save the evaluation instead")
+    fresh = decide_here(evaluation, today=today)
+    if fresh["status"] == "NOT_NEEDED":
+        return {"saved": False, "reason": "no code is needed, so there is nothing to save"}
     if fresh["status"] != "OK":
-        raise GateError("a component has no language; fix that before saving")
-    if [{k: c.get(k) for k in _CHECKED} for c in choices] != [{k: c.get(k) for k in _CHECKED} for c in fresh["choices"]]:
-        raise GateError("the decision does not match the engine's result for its evaluation; decide again, "
+        reasons = [c["reason"] for c in fresh["choices"] if c["language"] is None]
+        raise GateError(f"{fresh['status']}: resolve this before saving. {' '.join(reasons)}")
+    if claimed and [{k: c.get(k) for k in _CHECKED} for c in claimed["choices"]] != [
+            {k: c.get(k) for k in _CHECKED} for c in fresh["choices"]]:
+        raise GateError("the decision does not match the engine's result for its evaluation; save the evaluation, "
                         "do not edit decisions by hand")
     path = root / DECISION_FILE
     old = read_decision(root) if path.exists() else None
@@ -240,8 +297,10 @@ def save(decision: dict, project: str, approve: bool = False, today: dt.date | N
         entry["extensions"] = sorted(set(entry["extensions"]) | set(kept))
         entry["components"].append("existing code")
         fresh["kept_existing"] = kept
+    # A random id lets past results count each project once.
+    fresh = {"id": (old or {}).get("id") or secrets.token_hex(12), **fresh}
     if old is not None:
-        if _comparable(old) == _comparable(fresh):
+        if _view(old) == _view(fresh):
             return {"saved": False, "unchanged": True, "file": str(path)}
         if not approve:
             return {
@@ -249,12 +308,10 @@ def save(decision: dict, project: str, approve: bool = False, today: dt.date | N
                 "blocked": True,
                 "reason": "a different decision already exists: show the user this difference and, "
                           "only after they approve, run save again with --approve",
-                "difference": list(difflib.unified_diff(_view(old), _view(fresh), "saved decision",
+                "difference": list(difflib.unified_diff(_lines(_view(old)), _lines(_view(fresh)), "saved decision",
                                                         "new decision", lineterm="", n=2)),
             }
-    scratch = path.with_name(f".{DECISION_FILE}.tmp")
-    scratch.write_text(json.dumps(fresh, indent=2, ensure_ascii=False) + "\n", "utf-8")
-    os.replace(scratch, path)
+    write_decision(root, fresh)
     out = {"saved": True, "file": str(path),
            "components": [{"component": c["component"], "language": c["language"], "path": c["path"]}
                           for c in fresh["choices"]]}

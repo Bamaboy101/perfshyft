@@ -2,7 +2,7 @@
   "content": [
     {
       "type": "text",
-      "text": "{\"status\":\"OK\",\"components\":[{\"component\":\"watcher\",\"language\":\"Rust\",\"runtime\":\"Rust stable\",\"framework\":\"notify for file_watching\",\"runner_up\":\"Go\",\"clear_or_close\":\"clear\",\"reason\":\"Rust scores highest for this CLI or helper: clap and small static binaries; strong on memory, startup and package size.\",\"rattle\":{\"status\":\"NOT_SUITABLE\",\"reason\":\"not a compute, systems or correctness critical component\"},\"assumptions\":[\"PerfShyft: the target runs macOS 12.7.6, like the build machine.\"],\"changes_if\":\"No single priority change flips it; a new target, main operation or required library would.\"}]}"
+      "text": "{\"status\":\"OK\",\"components\":[{\"component\":\"watcher\",\"language\":\"Rust\",\"runtime\":\"Rust stable\",\"framework\":\"notify for file_watching\",\"runner_up\":\"Go\",\"clear_or_close\":\"clear\",\"reason\":\"Rust scores highest for this CLI or helper: clap and small static binaries; strong on memory, startup and package size.\",\"basis\":\"rules only\",\"rattle\":{\"status\":\"NOT_SUITABLE\",\"reason\":\"not a compute, systems or correctness critical component\"},\"assumptions\":[\"PerfShyft: the target runs macOS 12.7.6, like the build machine.\"],\"changes_if\":\"No single priority change flips it; a new target, main operation or required library would.\"}]}"
     }
   ],
   "isError": false

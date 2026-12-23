@@ -1,8 +1,8 @@
-"""Deterministic decision engine, limits data and machine facts.
+"""Deterministic decision engine and limits data.
 
-No network and no model calls. The same evaluation and data version give the
-same choices; the only date-dependent parts are the date stamp and stale
-warnings.
+No network and no model calls. A decision is a function of the evaluation, the
+language data, the recorded results and, for this machine, which installed
+tools failed their test. Only the date stamp and stale warnings use the date.
 """
 
 from __future__ import annotations
@@ -10,29 +10,25 @@ from __future__ import annotations
 import copy
 import datetime as dt
 import json
-import os
-import platform
 import re
-import shutil
-import subprocess
-from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 from pathlib import Path
 
 from . import __version__
-from .schema import PRIORITIES, clean_path, validate
+from .schema import LIMITS, PRIORITIES, clean_path, validate
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 SCORE_NOTE = "Scores are engineering judgement points (0-100), not measurements, probabilities or proof of speed."
 # Languages whose own code is slower than a native library they call into.
-_MANAGED = {"python", "typescript", "javascript", "java", "kotlin", "csharp", "elixir", "dart"}
+_MANAGED = {"python", "typescript", "javascript", "java", "kotlin", "csharp", "elixir", "dart", "php", "ruby", "r"}
 # Names a build machine may report, mapped to toolchain ids.
 _TOOLCHAINS = {
-    "node": "node", "nodejs": "node", "typescript": "node", "javascript": "node", "python": "python",
-    "python3": "python", "go": "go", "rust": "rust", "rustc": "rust", "cargo": "rust", "swift": "swift",
-    "clang": "clang", "gcc": "clang", "c": "clang", "cpp": "clang", "c++": "clang", "java": "jvm", "jdk": "jvm",
-    "kotlin": "jvm", "csharp": "dotnet", "dotnet": "dotnet", "dart": "dart", "flutter": "dart",
-    "elixir": "beam", "erlang": "beam", "julia": "julia", "zig": "zig", "rattle": "rattle", "rettle": "rattle",
+    "node": "node", "nodejs": "node", "bun": "node", "typescript": "node", "javascript": "node",
+    "python": "python", "python3": "python", "go": "go", "rust": "rust", "rustc": "rust", "cargo": "rust",
+    "swift": "swift", "clang": "clang", "gcc": "clang", "c": "clang", "cpp": "clang", "c++": "clang",
+    "java": "jvm", "jdk": "jvm", "kotlin": "jvm", "csharp": "dotnet", "dotnet": "dotnet", "dart": "dart",
+    "flutter": "dart", "elixir": "beam", "erlang": "beam", "julia": "julia", "zig": "zig", "php": "php",
+    "ruby": "ruby", "r": "r", "rscript": "r", "mojo": "mojo", "rattle": "rattle", "rettle": "rattle",
 }
 
 
@@ -43,7 +39,7 @@ def load_data() -> tuple[dict, dict]:
     return languages, limits
 
 
-def _version(text: str) -> tuple[int, ...]:
+def version_tuple(text: str) -> tuple[int, ...]:
     return tuple(int(part) for part in re.findall(r"\d+", text)[:3]) or (0,)
 
 
@@ -87,46 +83,46 @@ def _feature(name: str) -> str:
     return data["aliases"]["features"].get(token, token.replace("-", "_"))
 
 
-def _limit(tool: str, key: str) -> dict | None:
+def limit_entry(tool: str, key: str) -> dict | None:
     _, limits = load_data()
     return next((e for e in limits["limits"] if e["tool"] == tool and key in e), None)
 
 
 def _capped(tool: str, old: bool) -> str:
     """Version for a tool: the macOS 12 cap when `old`, else the current line."""
-    entry = _limit(tool, "macos_max") if old else _limit(tool, "current")
+    entry = limit_entry(tool, "macos_max") if old else limit_entry(tool, "current")
     return entry["version"] if entry else "current"
 
 
 def _mac_major(builder: dict) -> int | None:
-    return _version(builder["os_version"])[0] if builder["os"] == "macos" else None
+    return version_tuple(builder["os_version"])[0] if builder["os"] == "macos" else None
 
 
 def _xcode(builder: dict) -> tuple[int, ...] | None:
     if builder["os"] != "macos":
         return None
     if builder.get("xcode_version"):
-        return _version(builder["xcode_version"])
-    cap = _limit("xcode", "macos_max")
+        return version_tuple(builder["xcode_version"])
+    cap = limit_entry("xcode", "macos_max")
     if _mac_major(builder) <= cap["macos_max"]:
-        return _version(cap["version"])
+        return version_tuple(cap["version"])
     return None
 
 
 def _check_tool(tool: str, builder: dict) -> tuple[str, str]:
     """('yes'|'unknown'|'no', reason) for a tool requirement on a builder."""
-    entry = _limit(tool, "min_macos")
-    if entry:
-        major = _mac_major(builder)
-        if major is not None and major < entry["min_macos"]:
+    entry = limit_entry(tool, "min_macos")
+    if entry and builder["os"] == "macos":
+        too_old = version_tuple(builder["os_version"])[:2] < version_tuple(str(entry["min_macos"]))
+        arch = entry.get("macos_arch")
+        if too_old or (arch and builder.get("arch", arch) != arch):
             return entry["below"], entry["statement"].rstrip(".")
-        return "yes", ""
-    entry = _limit(tool, "needs_xcode")
+    entry = limit_entry(tool, "needs_xcode")
     if entry:
         xcode = _xcode(builder)
         if xcode is None:
             return "unknown", f"the builder's Xcode version is not stated; {entry['statement'].rstrip('.')}"
-        if xcode < _version(entry["needs_xcode"]):
+        if xcode < version_tuple(entry["needs_xcode"]):
             return entry["below"], entry["statement"].rstrip(".")
     return "yes", ""
 
@@ -144,21 +140,24 @@ def _split_status(text: str) -> tuple[str, str]:
     return status, reason
 
 
-def _build_status(lang: str, kind: str, target: str, builders: list[dict]) -> tuple[str, str]:
-    """Best result over all builders for building `lang` for `target`."""
+def _build_status(lang: str, kind: str, target: str, builders: list[dict], broken: set) -> tuple[str, str]:
+    """Best result over all builders; `broken` toolchains are unavailable on the first (local) one."""
     data, _ = load_data()
     if target == "cloud_gpu":
         return "yes", ""
     build = data["build"]
-    cross = data["languages"][lang].get("cross", {}).get(target, {})
+    spec = data["languages"][lang]
+    cross = spec.get("cross", {}).get(target, {})
     best: tuple[str, str] | None = None
     order = {"yes": 2, "unknown": 1, "no": 0}
-    for builder in builders:
+    for index, builder in enumerate(builders):
         status, reason = "yes", ""
         if target in build["apple_targets"] and builder["os"] != build["apple_targets_need"]:
             status, reason = "no", "Apple targets build only on macOS"
         elif builder["os"] in cross:
             status, reason = _split_status(cross[builder["os"]])
+        if status != "no" and index == 0 and spec["toolchain"] in broken:
+            status, reason = "no", f"the installed {spec['name']} toolchain failed its test on this machine"
         if status != "no":
             for rule in build["needs"]:
                 if _matches(rule, lang, kind, target):
@@ -178,10 +177,42 @@ def _target_version(component: dict, target: str, machine: dict) -> str | None:
     return machine["os_version"] if machine["os"] == "macos" else None
 
 
-class _Component:
-    """A component with names normalised and its builders resolved."""
+def _verdict_of(record: dict) -> str:
+    """What one recorded project says about its language; unknown is never a pass."""
+    if record["changed"] or "no" in record["limits"].values():
+        return "bad"
+    measured = any(isinstance(v, (int, float)) for v in record["measured"].values())
+    if "unknown" in record["limits"].values() or not measured:
+        return "neutral"
+    return "good"
 
-    def __init__(self, raw: dict, project: dict):
+
+def adjustments(results, kind: str, targets: list[str]) -> tuple[int, dict[str, float]]:
+    """(projects counted, score change per language) from past results of this kind and target."""
+    data, _ = load_data()
+    minimum = data["weights"]["results_min_projects"][0]
+    cap = data["weights"]["results_max_adjustment"][0]
+    target = "+".join(sorted(targets))
+    records = [r for r in results if r["kind"] == kind and r["target"] == target]
+    projects = {r["id"] for r in records}
+    if len(projects) < minimum:
+        return 0, {}
+    seen: dict[str, dict[str, set]] = {}
+    for record in records:
+        seen.setdefault(record["language"], {}).setdefault(record["id"], set()).add(_verdict_of(record))
+    deltas = {}
+    for lang, per_project in seen.items():
+        bad = sum("bad" in v for v in per_project.values())
+        good = sum("good" in v and "bad" not in v for v in per_project.values())
+        if good != bad:
+            deltas[lang] = cap * (good - bad) / max(minimum, len(per_project))
+    return len(projects), deltas
+
+
+class _Component:
+    """A component with names normalised, its builders and the past results for it."""
+
+    def __init__(self, raw: dict, project: dict, broken: set, results):
         data, _ = load_data()
         self.raw = raw
         self.name = raw["name"].strip()
@@ -193,11 +224,14 @@ class _Component:
         self.features = list(dict.fromkeys([_feature(x) for x in raw["required_platform_features"]] + needs))
         self.required = canonical_language(raw["required_language"]) if raw.get("required_language") else None
         self.experimental = raw.get("experimental", False) or self.required == "rattle"
+        self.limits = {field: raw[field] for field, _, _ in LIMITS if field in raw}
         machine = project["build_machine"]
         self.machine = machine
-        self.builders = [machine] + machine.get("remote_builders", [])
+        self.builders = [machine, *project.get("remote_builders", [])]
+        self.broken = broken
         self.priorities = self.weighted(raw["priorities"])
         self.concurrency_weight = data["weights"]["concurrency"][raw["concurrency"]][0]
+        self.results_count, self.adjust = adjustments(results, self.kind, self.targets)
 
     def weighted(self, priorities: dict) -> dict:
         """Priorities as weights, with the large data adjustment applied."""
@@ -220,25 +254,44 @@ def _fit(kind: str, lang: str, target: str):
     return entry if entry is not None else spec["fit"].get(lang)
 
 
-def _gates(comp: _Component, lang: str) -> tuple[list[str], list[str], bool]:
-    """Removal reasons, unknowns, and whether removal is only a build problem."""
+def _family(target: str) -> str:
+    return "browser" if target == "browser" else "mobile" if target in ("ios", "android") else "native"
+
+
+def _footprint(comp: _Component, lang: str, target: str) -> list | None:
+    """[package MB, memory MB, startup ms] floor, with library and kind overrides."""
+    data, _ = load_data()
+    family = _family(target)
+    for library in comp.libraries:
+        floor = data["libraries"].get(library, {}).get("footprint", {}).get(family, {}).get(lang)
+        if floor:
+            return floor
+    floor = data["kinds"][comp.kind].get("footprint", {}).get(family, {}).get(lang)
+    return floor or data["languages"][lang].get("footprint", {}).get(family)
+
+
+def _gates(comp: _Component, lang: str) -> tuple[list[str], list[str], str | None]:
+    """Removal reasons, unknowns, and 'build' or 'limit' if that alone removed it."""
     data, _ = load_data()
     spec = data["languages"][lang]
     removed: list[str] = []
     unknown: list[str] = []
-    build_only = True
+    causes: set[str] = set()
+
+    def remove(reason: str, cause: str = "other") -> None:
+        removed.append(reason)
+        causes.add(cause)
+
     for target in comp.targets:
         if lang != "rattle":
             fit = _fit(comp.kind, lang, target)
             if fit is None:
                 unknown.append(f"{comp.kind} support")
             elif isinstance(fit, dict):
-                removed.append(f"not practical for {comp.kind} on {target}: {fit['no']}")
-                build_only = False
+                remove(f"not practical for {comp.kind} on {target}: {fit['no']}")
         runs = spec["targets"]
         if target in runs.get("no", {}):
-            removed.append(f"cannot run on {target}: {runs['no'][target]}")
-            build_only = False
+            remove(f"cannot run on {target}: {runs['no'][target]}")
             continue
         if target not in runs.get("yes", []):
             unknown.append(f"running on {target}")
@@ -248,33 +301,39 @@ def _gates(comp: _Component, lang: str) -> tuple[list[str], list[str], bool]:
                 if _matches(rule, lang, comp.kind, target):
                     found, why = _check_tool(rule["tool"], {"os": "macos", "os_version": version})
                     if found == "no":
-                        removed.append(f"cannot run on {target} {version}: {why}")
-                        build_only = False
+                        remove(f"cannot run on {target} {version}: {why}")
                     elif found == "unknown":
                         unknown.append(f"running on {target} {version}: {why}")
-        status, why = _build_status(lang, comp.kind, target, comp.builders)
+        status, why = _build_status(lang, comp.kind, target, comp.builders, comp.broken)
         if status == "no":
-            removed.append(f"cannot be built for {target} on the build machine or a remote builder: {why}")
+            remove(f"cannot be built for {target} on the build machine or a remote builder: {why}", "build")
         elif status == "unknown":
             unknown.append(f"building for {target}: {why}")
+        if comp.limits:
+            floor = _footprint(comp, lang, target)
+            if floor is None:
+                unknown.append(f"whether it can meet the size, memory or startup limits on {target}")
+                continue
+            for (field, what, unit), value in zip(LIMITS, floor):
+                if field in comp.limits and value > comp.limits[field]:
+                    remove(f"cannot meet {field} {comp.limits[field]:g} on {target}: a minimal {spec['name']} "
+                           f"program needs about {value:g} {unit} of {what} (judgement)", "limit")
     for library in comp.libraries:
         entry = data["libraries"].get(library)
         if lang == "rattle":
-            removed.append(f"lacks required library {library}: Rattle has no package registry")
-            build_only = False
+            remove(f"lacks required library {library}: Rattle has no package registry")
         elif entry is None or (lang not in entry["yes"] and not entry.get("only")):
             unknown.append(f"library {library}")
         elif lang not in entry["yes"]:
-            removed.append(f"lacks required library {library}")
-            build_only = False
+            remove(f"lacks required library {library}")
     for feature in comp.features:
         entry = data["features"].get(feature, {})
         if lang in entry.get("no", {}):
-            removed.append(f"lacks required feature {feature}: {entry['no'][lang]}")
-            build_only = False
+            remove(f"lacks required feature {feature}: {entry['no'][lang]}")
         elif lang not in entry.get("yes", []):
             unknown.append(f"feature {feature}")
-    return list(dict.fromkeys(removed)), list(dict.fromkeys(unknown)), bool(removed) and build_only
+    only = causes.pop() if len(causes) == 1 else None
+    return list(dict.fromkeys(removed)), list(dict.fromkeys(unknown)), only
 
 
 def _score(comp: _Component, lang: str, priorities: dict) -> dict:
@@ -307,10 +366,15 @@ def _score(comp: _Component, lang: str, priorities: dict) -> dict:
     weights["concurrency"] = comp.concurrency_weight
     total = sum(weights[name] * parts[name] for name in weights)
     parts["score"] = round(100 * total / (5 * sum(weights.values())), 1)
+    delta = comp.adjust.get(lang)
+    if delta:
+        parts["score"] = round(min(100.0, parts["score"] * (1 + delta)), 1)
+        parts["results_percent"] = round(100 * delta, 2)
     return parts
 
 
 def _rank(comp: _Component, eligible: dict, priorities: dict) -> list[tuple[str, dict]]:
+    """Confirmed languages first, then by score; unknown ones can never lead."""
     scored = [(lang, _score(comp, lang, priorities)) for lang in eligible]
     return sorted(scored, key=lambda item: (bool(eligible[item[0]]), -item[1]["score"], item[0]))
 
@@ -337,16 +401,17 @@ def _tie_break(ranking: list, existing: set, used: set, installed: set) -> tuple
     data, _ = load_data()
     a, b = ranking[0][0], ranking[1][0]
     for test, rule in (
-        (lambda x: x in existing, "already used in this project"),
+        (lambda x: x in existing, "is already used in this project"),
         (lambda x: data["languages"][x]["toolchain"] in used, "adds no new toolchain"),
-        (lambda x: data["languages"][x]["toolchain"] in installed, "its toolchain is already installed"),
+        (lambda x: data["languages"][x]["toolchain"] in installed, "has its toolchain installed"),
     ):
         if test(a) != test(b):
             return (a if test(a) else b), rule
-    return a, "higher score"
+    return a, "scores higher"
 
 
-def _rattle(comp: _Component, rust_removed: list[str]) -> dict:
+def _rattle(comp: _Component) -> dict:
+    """Rattle's status for a component. It never changes the other choice."""
     data, _ = load_data()
     spec = data["rattle"]
     why = spec["unsuited"].get(comp.kind)
@@ -375,13 +440,11 @@ def _rattle(comp: _Component, rust_removed: list[str]) -> dict:
         blockers.append(spec["unsuited"][comp.kind])
     if comp.experimental and not blockers:
         return {"status": "SELECTED", "reason": "experimental linux_x64 build with a working toolchain; all gates pass"}
-    if suits and not rust_removed:
+    if suits:
         if not comp.experimental:
             blockers.append(spec["maturity"])
-        return {"status": "READY_LATER", "reason": "; ".join(blockers), "advice": spec["advice"]}
-    if suits:
-        why = f"Rust, the port source, is not eligible: {rust_removed[0]}"
-    elif comp.experimental and blockers:
+        return {"status": "READY_LATER", "reason": "; ".join(blockers)}
+    if comp.experimental and blockers:
         why = "; ".join(dict.fromkeys([why, *blockers]))
     return {"status": "NOT_SUITABLE", "reason": why}
 
@@ -411,14 +474,14 @@ def _runtime(comp: _Component, lang: str) -> str:
     spec = data["languages"].get(lang, {}).get("runtime")
     if not spec:
         return "current stable release"
-    cap = _limit("xcode", "macos_max")["macos_max"]
+    cap = limit_entry("xcode", "macos_max")["macos_max"]
     major = _mac_major(comp.machine)
     build_old = major is not None and major <= cap
     parts = []
     for target in comp.targets:
         key = target.split("_")[0] if target.startswith(("macos", "linux", "windows")) else target
         version = _target_version(comp.raw, target, comp.machine)
-        old = version is not None and _version(version)[0] <= cap
+        old = version is not None and version_tuple(version)[0] <= cap
         # Apple builds use the newest Xcode among the stated builders.
         xcode = max((_xcode(b) or () for b in comp.builders), default=())
         old_xcode = bool(xcode) and xcode < (15,)
@@ -432,9 +495,9 @@ def _runtime(comp: _Component, lang: str) -> str:
         }
         text = spec.get(key, data["languages"][lang]["name"])
         if lang == "python" and target == "macos_x64" and "pytorch" in comp.libraries:
-            torch = _limit("pytorch", "python_max")
+            torch = limit_entry("pytorch", "python_max")
             text = (f"CPython {torch['python_max']} with PyTorch {torch['version']} "
-                    f"and NumPy {_limit('pytorch', 'numpy')['numpy']}")
+                    f"and NumPy {limit_entry('pytorch', 'numpy')['numpy']}")
         parts.append(text.format(**values))
     return " / ".join(dict.fromkeys(parts))
 
@@ -459,43 +522,39 @@ def _strengths(comp: _Component, parts: dict) -> str:
 class _Plan:
     """Gates, ranking and forced choices for one component."""
 
-    def __init__(self, raw: dict, project: dict):
+    def __init__(self, comp: _Component):
         data, _ = load_data()
-        comp = self.comp = _Component(raw, project)
+        self.comp = comp
         self.eligible: dict[str, list[str]] = {}
         self.removed: dict[str, str] = {}
-        self.build_blocked: list[str] = []
+        self.blocked: dict[str, list[str]] = {"build": [], "limit": []}
         for lang in data["languages"]:
             if lang == "rattle":
                 continue
-            removed, unknown, build_only = _gates(comp, lang)
+            removed, unknown, only = _gates(comp, lang)
             if removed:
                 self.removed[lang] = "; ".join(removed)
-                if build_only:
-                    self.build_blocked.append(lang)
+                if only in self.blocked:
+                    self.blocked[only].append(lang)
             else:
                 self.eligible[lang] = unknown
         self.ranking = _rank(comp, self.eligible, comp.priorities)
-        rust_removed = self.removed.get("rust")
-        self.rattle = _rattle(comp, [rust_removed] if rust_removed else [])
+        self.rattle = _rattle(comp)
         self.choice: str | None = None
         self.forced: str | None = None
         self.close = False
+        self.needs_check = False
         if comp.required:
             self.choice, self.forced = comp.required, "USER_REQUIRED"
         elif self.rattle["status"] == "SELECTED":
             self.choice, self.forced = "rattle", "SELECTED"
-        elif self.rattle["status"] == "READY_LATER":
-            port = data["rattle"]["port_language"]
-            self.choice = port
-            if self.ranking[0][0] != port:
-                self.forced = "READY_LATER"
+        elif self.ranking:
+            if self.eligible[self.ranking[0][0]]:  # nothing confirmed passes
+                self.needs_check = True
             else:
                 self.close = _is_close(self.ranking, self.eligible)
-        elif self.ranking:
-            self.close = _is_close(self.ranking, self.eligible)
-            if not self.close:
-                self.choice = self.ranking[0][0]
+                if not self.close:
+                    self.choice = self.ranking[0][0]
 
     def runner_up(self) -> str | None:
         return next((lang for lang, _ in self.ranking if lang != self.choice), None)
@@ -517,6 +576,9 @@ class _Plan:
             return _gates(self.comp, self.choice)[1]
         return ["PerfShyft has no data for this language"] if self.choice else []
 
+    def verify(self) -> list[dict]:
+        return [{"language": language_name(lang), "facts": self.eligible[lang]} for lang, _ in self.ranking[:2]]
+
 
 def _other_toolchains(plan: _Plan, plans: list[_Plan], existing: set) -> set:
     """Toolchains the project needs apart from this component."""
@@ -536,10 +598,6 @@ def _changes_if(plan: _Plan, existing: set, used: set, installed: set) -> str:
     if plan.forced == "SELECTED":
         fallback = language_name(top) if top else "no language"
         return f"Without the experimental requirement PerfShyft would choose {fallback}."
-    if plan.rattle["status"] == "READY_LATER":
-        return "An experimental linux_x64 build with a working Rattle toolchain would make Rattle SELECTED."
-    data, _ = load_data()
-    rust_removed = [plan.removed["rust"]] if "rust" in plan.removed else []
     flips = []
     for index, name in enumerate(PRIORITIES):
         current = comp.raw["priorities"][name]
@@ -548,12 +606,9 @@ def _changes_if(plan: _Plan, existing: set, used: set, installed: set) -> str:
                 continue
             variant = copy.copy(comp)
             variant.priorities = comp.weighted({**comp.raw["priorities"], name: value})
-            if _rattle(variant, rust_removed)["status"] == "READY_LATER":
-                pick = data["rattle"]["port_language"]
-            else:
-                ranking = _rank(variant, plan.eligible, variant.priorities)
-                pick = (_tie_break(ranking, existing, used, installed)[0]
-                        if _is_close(ranking, plan.eligible) else ranking[0][0])
+            ranking = _rank(variant, plan.eligible, variant.priorities)
+            pick = (_tie_break(ranking, existing, used, installed)[0]
+                    if _is_close(ranking, plan.eligible) else ranking[0][0])
             if pick != plan.choice:
                 flips.append((abs(value - current), index, name, value, current, pick))
     if flips:
@@ -563,9 +618,12 @@ def _changes_if(plan: _Plan, existing: set, used: set, installed: set) -> str:
     else:
         text = "No single priority change flips it; a new target, main operation or required library would"
     chosen = next((parts["score"] for lang, parts in plan.ranking if lang == plan.choice), 0)
-    blocked = [x for x in plan.build_blocked if _score(comp, x, comp.priorities)["score"] > chosen]
-    if blocked:
-        text += f"; a remote builder would bring back {_list([language_name(x) for x in blocked])}"
+    for cause, change in (("build", "a remote builder"), ("limit", "looser size, memory or startup limits")):
+        back = [x for x in plan.blocked[cause] if _score(comp, x, comp.priorities)["score"] > chosen]
+        if back:
+            text += f"; {change} would bring back {_list([language_name(x) for x in back])}"
+    if plan.rattle["status"] == "READY_LATER":
+        text += "; an experimental linux_x64 build with a working Rattle toolchain would make Rattle SELECTED"
     return text + "."
 
 
@@ -588,22 +646,17 @@ def _reason(plan: _Plan, rule: str | None) -> str:
     if plan.forced == "SELECTED":
         return "Experimental Rattle build: linux_x64, working toolchain, all gates pass."
     parts = plan.scores()[plan.choice]
-    what = " ".join(w.upper() if w in ("ui", "api", "cli") else w for w in comp.kind.split("_"))
-    if plan.rattle["status"] == "READY_LATER":
-        text = f"{name} now, so this part can be ported to Rattle later{_strengths(comp, parts)}"
-    elif len(plan.eligible) == 1:
+    what = " ".join(w.upper() if w in ("ui", "api", "cli", "llm") else w for w in comp.kind.split("_"))
+    if len(plan.eligible) == 1:
         libs = f" with {_list(comp.libraries)}" if comp.libraries else ""
         text = f"Only {name} passes the gates{libs}: {_fit_reason(comp, plan.choice)}"
     elif rule:
         runner = language_name(plan.runner_up())
-        text = f"Close with {runner}; {name} {rule}: {_fit_reason(comp, plan.choice)}{_strengths(comp, parts)}"
+        text = f"Close with {runner}; chose {name}, which {rule}: {_fit_reason(comp, plan.choice)}{_strengths(comp, parts)}"
     else:
         text = f"{name} scores highest for this {what}: {_fit_reason(comp, plan.choice)}{_strengths(comp, parts)}"
     if comp.kind == "model_training" and "macos_x64" in comp.targets:
         text += "; run real training on a cloud GPU, this Intel Mac has no CUDA GPU"
-    unknown = plan.unknowns()
-    if unknown:
-        text += f". UNKNOWN, verify before coding: {', '.join(unknown)}"
     return text + "."
 
 
@@ -615,24 +668,36 @@ def _component_path(comp: _Component, count: int) -> str:
     return re.sub(r"[^a-z0-9]+", "-", comp.name.lower()).strip("-") or "."
 
 
-def _allowed(plans: list[_Plan], choices: list[dict], existing: list[str]) -> list[dict]:
+def _framework_rules(framework: str | None, libraries: list[str]) -> list[dict]:
+    """File rules of the frameworks a choice uses (native folders, required entry files)."""
     data, _ = load_data()
+    names = set(libraries)
+    for chunk in (framework or "").split(";"):
+        names.update(part.strip() for part in chunk.split(" + "))
+    return [rule for rule in data["frameworks"].values() if names.intersection(rule["match"])]
+
+
+def _allowed(plans: list[_Plan], choices: list[dict], existing: list[str]) -> list[dict]:
     entries: dict[str, dict] = {}
 
-    def add(path: str, extensions: list[str], who: str) -> None:
+    def add(path: str, extensions: list[str], who: str, files: list[str] = ()) -> None:
         entry = entries.setdefault(path, {"path": path, "extensions": [], "components": []})
         entry["extensions"] = sorted(set(entry["extensions"]) | set(extensions))
+        if files:
+            entry["files"] = sorted(set(entry.get("files", [])) | set(files))
         if who not in entry["components"]:
             entry["components"].append(who)
 
     for plan, choice in zip(plans, choices):
         if not plan.choice:
             continue
-        add(choice["path"], choice["extensions"], plan.comp.name)
-        dirs = data["kinds"][plan.comp.kind].get("platform_dirs", {}).get(plan.choice, {})
-        for folder, extensions in dirs.items():
-            path = folder if choice["path"] == "." else f"{choice['path']}/{folder}"
-            add(path, extensions, plan.comp.name)
+        base = choice["path"]
+        add(base, choice["extensions"], plan.comp.name)
+        for rule in _framework_rules(choice.get("framework"), plan.comp.libraries):
+            add(base, [], plan.comp.name, rule.get("files", []))
+            for folder, extensions in rule.get("folders", {}).items():
+                path = folder if base == "." else f"{base}/{folder}"
+                add(path, [*choice["extensions"], *extensions], plan.comp.name)
     for lang in existing:
         extensions = extensions_of(lang)
         add(".", extensions if extensions else ["*"], f"existing {language_name(lang)}")
@@ -646,12 +711,25 @@ def _stale_warnings(today: dt.date) -> list[str]:
     return [f"Stale limit data, checked more than {days} days ago: {', '.join(stale)}."] if stale else []
 
 
-def decide(evaluation: dict, today: dt.date | None = None) -> dict:
-    """Return the full decision for a valid evaluation."""
+def _same_machine(machine: dict, local: dict) -> bool:
+    return (machine["os"] == local["os"] and machine["arch"] == local["arch"]
+            and version_tuple(machine["os_version"])[:2] == version_tuple(local["os_version"])[:2])
+
+
+def decide(evaluation: dict, today: dt.date | None = None, results=(), local: dict | None = None) -> dict:
+    """Return the full decision for a valid evaluation.
+
+    `results` are past outcome records. `local` describes the machine PerfShyft
+    runs on ({os, arch, os_version, broken, unsupported}); it applies only when
+    the evaluation's build machine is that machine.
+    """
     validate(evaluation)
     data, _ = load_data()
     today = today or dt.date.today()
     project = evaluation["project"]
+    here = local is not None and _same_machine(project["build_machine"], local)
+    broken = set(local["broken"]) if here else set()
+    unsupported = local["unsupported"] if here else {}
     result = {
         "perfshyft": __version__,
         "data_version": data["data_version"],
@@ -663,6 +741,10 @@ def decide(evaluation: dict, today: dt.date | None = None) -> dict:
         "score_note": SCORE_NOTE,
         "warnings": _stale_warnings(today),
     }
+    if broken:
+        result["broken_toolchains"] = sorted(broken)
+        result["warnings"].append(f"Toolchain(s) {', '.join(sorted(broken))} failed their test on this machine "
+                                  "and are treated as unavailable (perfshyft doctor --full).")
     if not evaluation["components"]:
         result["status"] = "NOT_NEEDED"
         result["reason"] = "No code component, so no language is needed."
@@ -673,13 +755,13 @@ def decide(evaluation: dict, today: dt.date | None = None) -> dict:
     installed = {
         _TOOLCHAINS.get(t.strip().lower(), t.strip().lower())
         for t in project["build_machine"].get("toolchains", [])
-    }
-    plans = [_Plan(raw, project) for raw in evaluation["components"]]
+    } - broken
+    plans = [_Plan(_Component(raw, project, broken, results)) for raw in evaluation["components"]]
 
     # Clear and forced choices are already set, so close calls can reuse their toolchains.
     rules: list[str | None] = [None] * len(plans)
     for index, plan in enumerate(plans):
-        if plan.choice is None and plan.ranking:
+        if plan.choice is None and plan.ranking and not plan.needs_check:
             others = _other_toolchains(plan, plans, existing_set)
             plan.choice, rules[index] = _tie_break(plan.ranking, existing_set, others, installed)
 
@@ -695,19 +777,24 @@ def decide(evaluation: dict, today: dt.date | None = None) -> dict:
             "language": language_name(plan.choice) if plan.choice else None,
             "runtime": _runtime(comp, plan.choice) if plan.choice else None,
         }
-        framework = _framework(comp, plan.choice) if plan.choice else None
-        if framework:
-            choice["framework"] = framework
-        runner = plan.runner_up()
+        rattle = plan.rattle
         if plan.choice:
+            framework = _framework(comp, plan.choice)
+            if framework:
+                choice["framework"] = framework
+            if rattle["status"] == "READY_LATER" and plan.choice == data["rattle"]["port_language"]:
+                rattle = {**rattle, "advice": data["rattle"]["advice"]}
             others = _other_toolchains(plan, plans, existing_set)
+            runner = plan.runner_up()
             margin = "USER_REQUIRED" if plan.forced == "USER_REQUIRED" else (
                 "fixed" if plan.forced else ("close" if plan.close else "clear"))
+            adjusted = any(lang in plan.eligible for lang in comp.adjust)
             choice.update(
                 runner_up=language_name(runner) if runner else None,
                 clear_or_close=margin,
                 reason=_reason(plan, rule),
-                rattle=plan.rattle,
+                basis=f"adjusted by {comp.results_count} results" if adjusted else "rules only",
+                rattle=rattle,
                 assumptions=assumptions,
                 changes_if=_changes_if(plan, existing_set, others, installed),
                 path=_component_path(comp, len(plans)),
@@ -715,36 +802,61 @@ def decide(evaluation: dict, today: dt.date | None = None) -> dict:
                 unknown=plan.unknowns(),
             )
         else:
-            result["status"] = "NO_LANGUAGE"
-            blockers = list(dict.fromkeys(plan.removed.values()))[:3]
+            if plan.needs_check:
+                verify = plan.verify()
+                facts = "; or ".join(f"for {v['language']}: {', '.join(v['facts'])}" for v in verify)
+                status = "NEEDS_CHECK"
+                reason = f"NEEDS_CHECK: nothing confirmed passes. Verify {facts}."
+                change = "Confirm the named fact (state the builder or version), or change that requirement."
+            else:
+                verify = None
+                status = "NO_LANGUAGE"
+                blockers = list(dict.fromkeys(plan.removed.values()))[:3]
+                reason = f"No language passes the gates, for example: {' | '.join(blockers)}."
+                change = "State a remote builder, or change the target, a limit or a required library."
+            if result["status"] != "NO_LANGUAGE":
+                result["status"] = status
             choice.update(
                 runner_up=None,
                 clear_or_close=None,
-                reason=f"No language passes the gates, for example: {' | '.join(blockers)}.",
-                rattle=plan.rattle,
+                reason=reason,
+                basis="rules only",
+                rattle=rattle,
                 assumptions=assumptions,
-                changes_if="State a remote builder, or change the target or a required library.",
+                changes_if=change,
                 path=_component_path(comp, len(plans)),
                 extensions=[],
                 unknown=[],
             )
+            if verify:
+                choice["verify"] = verify
         choice["language_id"] = plan.choice
         choice["scores"] = plan.scores()
         choice["removed"] = plan.removed
         result["choices"].append(choice)
+        if plan.choice:
+            tool = data["languages"].get(plan.choice, {}).get("toolchain")
+            if tool in unsupported:
+                result["warnings"].append(
+                    f"{comp.name}: the installed {unsupported[tool]} passes its test but is not officially "
+                    "supported on this macOS (WORKS_UNSUPPORTED)."
+                )
         if "pytorch" in comp.libraries and "macos_x64" in comp.targets:
-            result["warnings"].append(f"{comp.name}: {_limit('pytorch', 'python_max')['statement']}")
+            result["warnings"].append(f"{comp.name}: {limit_entry('pytorch', 'python_max')['statement']}")
         if comp.kind == "mobile_app" and "ios" in comp.targets:
-            store = _limit("app-store", "needs_xcode")
-            if not any((_xcode(b) or (0,)) >= _version(store["needs_xcode"]) for b in comp.builders):
-                result["warnings"].append(f"{comp.name}: {store['statement']}")
+            store = limit_entry("app-store", "needs_xcode")
+            if not any((_xcode(b) or (0,)) >= version_tuple(store["needs_xcode"]) for b in comp.builders):
+                result["warnings"].append(
+                    f"{comp.name}: the iOS app needs a remote macOS builder. {store['statement']}")
+    if any(plan.comp.limits for plan in plans):
+        result["warnings"].append("Limits are checked against judged floors, not measurements: measure after building.")
     result["allowed"] = _allowed(plans, result["choices"], existing)
     return result
 
 
 _DEFAULT_FIELDS = (
-    "component", "language", "runtime", "framework", "runner_up", "clear_or_close", "reason", "rattle",
-    "assumptions", "changes_if",
+    "component", "language", "runtime", "framework", "runner_up", "clear_or_close", "reason", "basis", "rattle",
+    "verify", "assumptions", "changes_if",
 )
 
 
@@ -757,117 +869,3 @@ def summarize(result: dict) -> dict:
     if result["warnings"]:
         out["warnings"] = result["warnings"]
     return out
-
-
-# --- machine facts -------------------------------------------------------
-
-_TOOLS = (
-    ("python3", ["--version"]), ("node", ["--version"]), ("bun", ["--version"]), ("go", ["version"]),
-    ("rustc", ["--version"]), ("cargo", ["--version"]), ("swift", ["--version"]), ("clang", ["--version"]),
-    ("zig", ["version"]), ("javac", ["-version"]), ("kotlinc", ["-version"]), ("dotnet", ["--version"]),
-    ("dart", ["--version"]), ("flutter", None), ("elixir", ["--version"]), ("julia", ["--version"]),
-    ("rattle", None), ("git", ["--version"]), ("gh", ["--version"]),
-)
-# Apple stubs in /usr/bin open an install dialog when the tools are missing.
-_APPLE_STUBS = {"python3", "swift", "clang", "git", "javac"}
-
-
-def _run(argv: list[str]) -> str | None:
-    # Version probes must not fetch toolchains, check for updates or send telemetry.
-    env = {**os.environ, "GOTOOLCHAIN": "local", "RUSTUP_AUTO_INSTALL": "0", "GH_NO_UPDATE_NOTIFIER": "1",
-           "GH_NO_EXTENSION_UPDATE_NOTIFIER": "1", "DOTNET_CLI_TELEMETRY_OPTOUT": "1", "DOTNET_NOLOGO": "1"}
-    try:
-        proc = subprocess.run(argv, capture_output=True, text=True, timeout=20, env=env, cwd="/",
-                              stdin=subprocess.DEVNULL)
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    return (proc.stdout or proc.stderr).strip() if proc.returncode == 0 else None
-
-
-def _probe(entry: tuple, stubs_ok: bool) -> tuple[str, str] | None:
-    name, args = entry
-    path = shutil.which(name)
-    if not path:
-        return None
-    if path.startswith("/usr/bin/") and name in _APPLE_STUBS and platform.system() == "Darwin":
-        if not stubs_ok or (name == "javac" and _run(["/usr/libexec/java_home"]) is None):
-            return None
-    if args is None:
-        return name, "installed"
-    output = _run([path, *args])
-    if output is None:
-        return None
-    found = re.search(r"\d+\.\d+(?:\.\d+)?", output)
-    return name, found.group(0) if found else output.splitlines()[0][:80]
-
-
-def _machine() -> dict:
-    system = {"Darwin": "macos", "Linux": "linux", "Windows": "windows"}.get(platform.system(), platform.system())
-    machine = platform.machine().lower()
-    arch = {"amd64": "x86_64", "x86_64": "x86_64", "aarch64": "arm64", "arm64": "arm64"}.get(machine, machine)
-    version = platform.mac_ver()[0] if system == "macos" else platform.release()
-    facts = {"os": system, "os_version": version, "arch": arch, "cpus_logical": os.cpu_count()}
-    if system == "macos":
-        for key, name in (("cpu", "machdep.cpu.brand_string"), ("cores_physical", "hw.physicalcpu"),
-                          ("ram_gb", "hw.memsize")):
-            value = _run(["/usr/sbin/sysctl", "-n", name])
-            if value:
-                facts[key] = value if key == "cpu" else int(value) // (1024 ** 3 if key == "ram_gb" else 1)
-    return facts
-
-
-def doctor(today: dt.date | None = None) -> dict:
-    """This machine, its installed tools and the limits that apply."""
-    today = today or dt.date.today()
-    data, limits = load_data()
-    facts = _machine()
-    stubs_ok, developer_dir, clt = True, None, None
-    if facts["os"] == "macos":
-        developer_dir = _run(["/usr/bin/xcode-select", "-p"])
-        stubs_ok = developer_dir is not None
-        info = _run(["/usr/sbin/pkgutil", "--pkg-info=com.apple.pkg.CLTools_Executables"])
-        found = re.search(r"version: (\d+\.\d+)", info or "")
-        clt = found.group(1) if found else None
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        tools = dict(filter(None, pool.map(lambda e: _probe(e, stubs_ok), _TOOLS)))
-    build_machine = {k: facts[k] for k in ("os", "os_version", "arch")}
-    if developer_dir and "Xcode" in developer_dir:
-        found = re.search(r"Xcode (\d+\.\d+(?:\.\d+)?)", _run(["/usr/bin/xcodebuild", "-version"]) or "")
-        if found:
-            build_machine["xcode_version"] = found.group(1)
-    names = {"python3": ["python"], "node": ["typescript", "javascript"], "go": ["go"], "rustc": ["rust"],
-             "swift": ["swift"], "clang": ["c", "cpp"], "zig": ["zig"], "javac": ["java"], "kotlinc": ["kotlin"],
-             "dotnet": ["csharp"], "dart": ["dart"], "flutter": ["dart"], "elixir": ["elixir"], "julia": ["julia"],
-             "rattle": ["rattle"]}
-    toolchains = [lang for tool in tools for lang in names.get(tool, [])]
-    build_machine["toolchains"] = list(dict.fromkeys(toolchains))
-    notes = []
-    major = _version(facts["os_version"])[0] if facts["os"] == "macos" else None
-    cap = _limit("xcode", "macos_max")["macos_max"]
-    if major is not None and major <= cap:
-        for tool in ("node", "go"):
-            official = _version(_capped(tool, True))
-            if tool in tools and _version(tools[tool])[:len(official)] > official:
-                notes.append(f"{tool} {tools[tool]} is newer than the official macOS {major} line "
-                             f"({_capped(tool, True)}); PerfShyft proposes the official line.")
-        bun = _limit("bun", "min_macos")
-        if "bun" in tools and major < bun["min_macos"]:
-            notes.append(f"bun {tools['bun']}: {bun['statement']}")
-    if facts["os"] == "macos" and "xcode_version" not in build_machine:
-        notes.append(f"Full Xcode is not installed (Command Line Tools {clt or 'missing'}); "
-                     "iOS builds need Xcode from Apple's developer downloads.")
-    if facts["os"] != "linux" or facts["arch"] != "x86_64":
-        notes.append("Rattle cannot run on this machine; it needs x86-64 Linux with AVX2.")
-    return {
-        "perfshyft": __version__,
-        "data_version": data["data_version"],
-        "python": platform.python_version(),
-        "build_machine": build_machine,
-        "hardware": {k: v for k, v in facts.items() if k not in ("os", "os_version", "arch")},
-        "tools": tools,
-        "notes": notes,
-        "limits": [
-            {**e, "stale": (today - dt.date.fromisoformat(e["checked"])).days > limits["stale_after_days"]}
-            for e in limits["limits"]
-        ],
-    }

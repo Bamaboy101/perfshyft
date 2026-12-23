@@ -14,7 +14,10 @@ WATCHER = next(ev for cid, ev, _e, _w in CASES if cid == "helper-mac-watcher")
 
 class Client(unittest.TestCase):
     def test_handshake_and_every_tool(self):
-        schema, failed = call("perfshyft_schema", {})
+        template, failed = call("perfshyft_schema", {})
+        self.assertFalse(failed)
+        self.assertEqual(set(template), {"project", "components"})
+        schema, failed = call("perfshyft_schema", {"full": True})
         self.assertFalse(failed)
         self.assertEqual(schema["required"], ["project", "components"])
 

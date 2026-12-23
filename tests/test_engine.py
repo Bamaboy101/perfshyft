@@ -70,12 +70,13 @@ class Gates(unittest.TestCase):
         self.assertIn("swift", with_linux["scores"])
 
     def test_unknown_library_stays_unknown(self):
-        choice = first(evaluation(component("tool", "cli_or_helper", "macos_x64", required_libraries=["frobnicator-sdk"])))
+        result = run(evaluation(component("tool", "cli_or_helper", "macos_x64", required_libraries=["frobnicator-sdk"])))
+        choice = result["choices"][0]
         for lang, parts in choice["scores"].items():
             with self.subTest(lang):
                 self.assertIn("library frobnicator-sdk", parts["unknown"])
-        self.assertIn("UNKNOWN", choice["reason"])
-        self.assertIn("library frobnicator-sdk", choice["unknown"])
+        self.assertEqual((result["status"], choice["language"]), ("NEEDS_CHECK", None))
+        self.assertIn("library frobnicator-sdk", choice["reason"])
 
     def test_known_support_beats_unknown(self):
         ev = evaluation(component("llm", "model_inference", "macos_x64", required_libraries=["llama.cpp"],
@@ -100,7 +101,7 @@ class Gates(unittest.TestCase):
     def test_go_and_swift_respect_macos_12(self):
         self.assertIn("Go 1.26", first(evaluation(component("a", "cli_or_helper", "macos_x64",
                                                            required_language="go")))["runtime"])
-        self.assertIn("Xcode 14.2", first(BY_ID["mobile-ios-native"])["runtime"])
+        self.assertIn("Xcode 14.2", first(BY_ID["desktop-mac-menubar"])["runtime"])
 
     def test_intel_mac_pytorch_limit(self):
         ev = evaluation(component("m", "model_training", "macos_x64", required_libraries=["torch"]))

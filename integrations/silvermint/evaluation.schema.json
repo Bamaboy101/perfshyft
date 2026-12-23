@@ -63,7 +63,7 @@
             "xcode_version": {
               "type": "string",
               "minLength": 1,
-              "description": "installed Xcode version, macOS only"
+              "description": "Xcode version, macOS only"
             },
             "toolchains": {
               "type": "array",
@@ -71,56 +71,57 @@
                 "type": "string",
                 "minLength": 1
               },
-              "description": "installed language toolchains, e.g. rust, go; perfshyft doctor lists them"
-            },
-            "remote_builders": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": [
-                  "os",
-                  "os_version",
-                  "arch"
-                ],
-                "properties": {
-                  "os": {
-                    "type": "string",
-                    "enum": [
-                      "macos",
-                      "linux",
-                      "windows"
-                    ]
-                  },
-                  "os_version": {
-                    "type": "string",
-                    "minLength": 1,
-                    "description": "e.g. 12.7.6"
-                  },
-                  "arch": {
-                    "type": "string",
-                    "enum": [
-                      "x86_64",
-                      "arm64"
-                    ]
-                  },
-                  "xcode_version": {
-                    "type": "string",
-                    "minLength": 1,
-                    "description": "installed Xcode version, macOS only"
-                  },
-                  "toolchains": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "description": "installed language toolchains, e.g. rust, go; perfshyft doctor lists them"
-                  }
-                }
-              }
+              "description": "languages whose tools work there, e.g. rust, go"
             }
           }
+        },
+        "remote_builders": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "os",
+              "os_version",
+              "arch"
+            ],
+            "properties": {
+              "os": {
+                "type": "string",
+                "enum": [
+                  "macos",
+                  "linux",
+                  "windows"
+                ]
+              },
+              "os_version": {
+                "type": "string",
+                "minLength": 1,
+                "description": "e.g. 12.7.6"
+              },
+              "arch": {
+                "type": "string",
+                "enum": [
+                  "x86_64",
+                  "arm64"
+                ]
+              },
+              "xcode_version": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Xcode version, macOS only"
+              },
+              "toolchains": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": "languages whose tools work there, e.g. rust, go"
+              }
+            }
+          },
+          "description": "only builders the user has, e.g. a macOS CI runner for iOS"
         },
         "existing_languages": {
           "type": "array",
@@ -128,7 +129,7 @@
             "type": "string",
             "minLength": 1
           },
-          "description": "languages already in the project; [] for a new project"
+          "description": "languages already in the project; [] if new"
         }
       }
     },
@@ -160,11 +161,16 @@
             "type": "string",
             "enum": [
               "browser_ui",
+              "website",
               "mobile_app",
               "desktop_app",
+              "browser_extension",
+              "game",
               "api_service",
               "database_app",
               "realtime_service",
+              "llm_agent",
+              "data_pipeline",
               "compute_engine",
               "model_training",
               "model_inference",
@@ -290,7 +296,7 @@
               "type": "string",
               "minLength": 1
             },
-            "description": "libraries it must use; include a native library that does the heavy work"
+            "description": "libraries it must use, including a native library doing the heavy work"
           },
           "required_platform_features": {
             "type": "array",
@@ -306,12 +312,12 @@
               "type": "string",
               "minLength": 1
             },
-            "description": "everything you inferred rather than were told"
+            "description": "everything inferred rather than told"
           },
           "path": {
             "type": "string",
             "minLength": 1,
-            "description": "component directory relative to the project root, e.g. web"
+            "description": "component folder relative to the project root, e.g. web"
           },
           "required_language": {
             "type": "string",
@@ -320,11 +326,26 @@
           },
           "experimental": {
             "type": "boolean",
-            "description": "true only if the user explicitly wants an experimental build"
+            "description": "true only if the user wants an experimental build"
+          },
+          "max_package_mb": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "hard limit on shipped size"
+          },
+          "max_memory_mb": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "hard limit on idle memory"
+          },
+          "max_startup_ms": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "hard limit on start time"
           }
         }
       },
-      "description": "code components; [] only if no code is needed"
+      "description": "code components; [] if no code"
     }
   }
 }

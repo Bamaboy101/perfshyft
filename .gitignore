@@ -2,7 +2,10 @@ private/
 __pycache__/
 *.py[cod]
 build/
-dist/
+dist/*
+!dist/perfshyft-chat.skill
+!dist/perfshyft-chat.txt
+/data/
 *.egg-info/
 .DS_Store
 graphify-out/

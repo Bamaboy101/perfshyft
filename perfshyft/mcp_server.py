@@ -1,7 +1,8 @@
 """MCP server over stdio: newline delimited JSON-RPC 2.0.
 
-Every tool is read only and stateless: nothing reads project files, keeps a
-brief or logs content. Only protocol messages are written to stdout.
+Every tool is read only and stateless: nothing writes files, reads project
+files, keeps a brief or logs content. Only PerfShyft's own saved tool test
+results and past results are read. Only protocol messages go to stdout.
 """
 
 from __future__ import annotations
@@ -9,55 +10,49 @@ from __future__ import annotations
 import json
 import sys
 
-from . import __version__
-from .engine import decide, doctor, summarize
+from . import __version__, store
+from .engine import summarize
 from .gate import GateError, evaluate_path
-from .schema import EVALUATION_SCHEMA, EvaluationError
+from .machine import decide_here, doctor
+from .schema import EVALUATION_SCHEMA, EvaluationError, compact_schema
 
 PROTOCOL_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 INSTRUCTIONS = (
     "PerfShyft chooses the programming language before code is written. Call perfshyft_schema and "
     "perfshyft_decide before the first source file is written in a new project or component. These tools "
-    "never write files; when coding starts, save the full result with `perfshyft save` and follow it."
+    "never write files; when coding starts, pipe the same evaluation to `perfshyft save - --project <dir>` "
+    "and follow the saved decision. Run `perfshyft audit --project <dir>` before calling the work finished."
 )
 _READ_ONLY = {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}
-_NO_ARGS = {"type": "object", "properties": {}, "additionalProperties": False}
+_FULL = {"full": {"type": "boolean", "default": False}}
 
 
-def _tool(name: str, description: str, schema: dict) -> dict:
+def _tool(name: str, description: str, properties: dict, required: tuple = ()) -> dict:
+    schema = {"type": "object", "additionalProperties": False, "properties": properties}
+    if required:
+        schema["required"] = list(required)
     return {"name": name, "description": description, "inputSchema": schema, "annotations": _READ_ONLY}
 
 
 TOOLS = [
-    _tool("perfshyft_schema", "The typed evaluation to fill in before choosing a language.", _NO_ARGS),
+    _tool("perfshyft_schema", "The evaluation to fill in before choosing a language. full=true: JSON Schema.", _FULL),
     _tool(
         "perfshyft_decide",
         "Choose a language per component from an evaluation. Short result by default; full=true adds all "
-        "scores, removed languages and allowed file extensions (needed to save or check).",
-        {
-            "type": "object",
-            "additionalProperties": False,
-            "required": ["evaluation"],
-            "properties": {
-                "evaluation": {"type": "object", "description": "matches the perfshyft_schema result"},
-                "full": {"type": "boolean", "default": False},
-            },
-        },
+        "scores, removed languages and allowed file extensions (needed to check paths).",
+        {"evaluation": {"type": "object", "description": "matches the perfshyft_schema result"}, **_FULL},
+        ("evaluation",),
     ),
     _tool(
         "perfshyft_check",
         "Whether a proposed source file path is allowed by a full decision.",
         {
-            "type": "object",
-            "additionalProperties": False,
-            "required": ["decision", "path"],
-            "properties": {
-                "decision": {"type": "object", "description": "full decision or saved perfshyft.decision.json"},
-                "path": {"type": "string", "description": "path relative to the project root"},
-            },
+            "decision": {"type": "object", "description": "full decision or saved perfshyft.decision.json"},
+            "path": {"type": "string", "description": "path relative to the project root"},
         },
+        ("decision", "path"),
     ),
-    _tool("perfshyft_doctor", "This machine, installed tools and version limits.", _NO_ARGS),
+    _tool("perfshyft_doctor", "This machine and the last tool test results. full=true adds paths and limits.", _FULL),
 ]
 
 
@@ -72,19 +67,21 @@ def call_tool(name: str, arguments: dict) -> tuple[dict, bool]:
     missing = [k for k in spec.get("required", []) if k not in arguments]
     if unknown or missing:
         return {"error": f"bad arguments: missing {missing}, unknown {unknown}"}, True
+    full = arguments.get("full", False)
+    if not isinstance(full, bool):
+        return {"error": "full must be true or false"}, True
     try:
         if name == "perfshyft_schema":
-            return EVALUATION_SCHEMA, False
+            return (EVALUATION_SCHEMA if full else compact_schema()), False
         if name == "perfshyft_doctor":
-            return doctor(), False
+            return doctor(full=full, run_tests=False), False
         if name == "perfshyft_check":
             if not isinstance(arguments["path"], str):
                 return {"error": "path must be a string"}, True
+            if store.is_off():
+                return {"allowed": True, "reason": "PerfShyft is off", "off": True}, False
             return evaluate_path(arguments["decision"], arguments["path"]), False
-        full = arguments.get("full", False)
-        if not isinstance(full, bool):
-            return {"error": "full must be true or false"}, True
-        result = decide(arguments["evaluation"])
+        result = decide_here(arguments["evaluation"])
         return (result if full else summarize(result)), False
     except EvaluationError as error:
         return {"error": "invalid evaluation", "problems": error.errors}, True

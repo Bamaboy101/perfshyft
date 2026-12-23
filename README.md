@@ -2,39 +2,78 @@
 
 A language decision layer for coding LLMs. When you plan or start an app, system, tool, model or design, PerfShyft evaluates it before code is written, chooses the language for each component, records the decision and makes the coding agent follow it. It aims for the smallest, fastest and best performing result that is practical for the target.
 
-It never calls an LLM, never uses the network at run time, and needs no account or key. It is not a code optimiser, benchmark or translator. Python 3.10 or newer, standard library only.
+It never calls an LLM, never uses the network, and needs no account or key. It is not a code optimiser, benchmark or translator. Python 3.12 or newer, standard library only.
 
 ## How it works
 
 1. The connected LLM turns the conversation into a typed evaluation (`perfshyft schema`).
-2. Hard gates remove languages that cannot run on the target, cannot be built on the build machine or a stated remote builder, or lack a required library or feature. Compatibility the data does not cover is `UNKNOWN`, never assumed.
+2. Hard gates remove languages that cannot run on the target, cannot be built on the build machine or a stated remote builder, lack a required library or feature, or cannot meet `max_package_mb`, `max_memory_mb` or `max_startup_ms`. Compatibility the data does not cover is `UNKNOWN`, never assumed.
 3. The rest are scored with the component's priorities, ecosystem fit and maintainability. Scores are engineering judgement, not measurements.
-4. If the top two are within 5 percent, the language already in the project wins, then the one adding no new toolchain.
-5. The accepted result goes to `perfshyft.decision.json`, and a gate keeps new source files to it.
+4. A language with `UNKNOWN` compatibility is never chosen while a confirmed one passes. If nothing confirmed passes, the result is `NEEDS_CHECK` with the fact to verify.
+5. If the top two are within 5 percent, the language already in the project wins, then the one adding no new toolchain.
+6. The accepted result goes to `perfshyft.decision.json`, a gate keeps new source files to it, and `audit` finds any that got around it.
 
-Every decision reports Rattle ([anthropics/rattle](https://github.com/anthropics/rattle), also written Rettle): `SELECTED` (explicit experimental build, `linux_x64`, working toolchain, all gates pass), `READY_LATER` (use a small isolated Rust crate now) or `NOT_SUITABLE` with the reason.
+Kinds: browser_ui, website, mobile_app, desktop_app, browser_extension, game, api_service, database_app, realtime_service, llm_agent, data_pipeline, compute_engine, model_training, model_inference, cli_or_helper, automation, embedded. Languages: Python, TypeScript, JavaScript, Go, Rust, C, C++, Zig, Swift, Kotlin, Java, C#, Dart, Elixir, Julia, PHP, Ruby, R, Mojo and Rattle.
+
+Every decision reports Rattle ([anthropics/rattle](https://github.com/anthropics/rattle), also written Rettle): `SELECTED` (explicit experimental build, `linux_x64`, working toolchain, all gates pass), `READY_LATER` (it suits the part; information only, never changes the choice; when Rust won, keep that part a small isolated crate) or `NOT_SUITABLE` with the reason.
 
 ## Command line
 
 ```sh
-perfshyft schema                                  # evaluation schema
-perfshyft decide evaluation.json                  # short decision, writes nothing (also reads stdin)
-perfshyft decide --full evaluation.json           # plus scores and removed languages
-perfshyft save decision.json --project DIR        # save a --full decision (- reads stdin)
+perfshyft schema [--full]                    # fields to fill in; --full: JSON Schema
+perfshyft decide [--full] evaluation.json    # short result, writes nothing (also reads stdin)
+printf '%s' "$EVALUATION" | perfshyft save - --project DIR   # recalculate and save
 perfshyft show --project DIR
-perfshyft gate --project DIR --file PATH          # allow or block one source file
-perfshyft doctor                                  # machine, tools, limits
-perfshyft mcp                                     # MCP server on stdio
+perfshyft gate --project DIR --file PATH     # allow or block one source file
+perfshyft audit --project DIR                # source files in a language not allowed
+perfshyft outcome --project DIR --package-mb 1 --memory-mb 3 --startup-ms 10
+perfshyft outcomes show | reset
+perfshyft off | on | status                  # off stops all blocking at once
+perfshyft uninstall                          # remove only PerfShyft's OMP entries and launcher
+perfshyft doctor [--full] [--retest]         # machine and tested tools
+perfshyft validate-data
+perfshyft mcp                                # MCP server on stdio
 perfshyft call perfshyft_decide '{"evaluation": {...}}'
 ```
 
-Output is compact JSON; `--text` prints tables. Exit 0: success or allowed. 2: blocked. 1: error.
+Output is compact JSON; `--text` prints tables. Exit 0: success or allowed. 2: blocked or not allowed. 1: error.
 
-`save` never replaces a different decision: it exits 2 with the difference, and `--approve` replaces it once the user agrees. It writes nothing in your home folder, `/tmp`, Desktop, Documents or Downloads. Source files already in a project that the decision does not cover stay editable.
+`save` always recalculates from the evaluation (a short `decide` result is rejected) and never replaces a different decision: it exits 2 with the difference, and `--approve` replaces it once the user agrees. It writes nothing in your home folder, `/tmp`, Desktop, Documents or Downloads. Source files already in a project that the decision does not cover stay editable.
+
+## Installed tools
+
+`doctor` reports, for each language tool, the installed version, whether upstream officially supports it on this macOS, and whether a small program compiles or runs with it here:
+
+| Status | Meaning |
+|---|---|
+| `SUPPORTED` | officially supported and passes |
+| `WORKS_UNSUPPORTED` | passes, but newer than the official line or support not confirmed (warning) |
+| `FAILED` | installed but fails: treated as unavailable |
+| `NOT_INSTALLED` | not found |
+
+Officially supported copies are preferred. A command merely existing never counts. Test work, caches and temporary files stay in PerfShyft's `data/` folder.
+
+## Past results
+
+`outcome` records how a working project turned out: component kind, target, language, whether the limits were met, measured values, whether the language was later changed and a reason code, under a random id in that project's decision file. No names, paths, summaries or code; unmeasured values are `unknown`, never a pass. After 5 different projects of the same kind and target, scores move by at most 5 percent, never past a hard limit; decisions say `rules only` or `adjusted by N results`. This is learning from past results, not training a model.
 
 ## MCP
 
-`perfshyft mcp` serves `perfshyft_schema`, `perfshyft_decide`, `perfshyft_check` and `perfshyft_doctor`. All are read only and stateless; they read no project files and log nothing. See [integrations/silvermint/CONTRACT.md](integrations/silvermint/CONTRACT.md) for a client contract.
+`perfshyft mcp` serves `perfshyft_schema`, `perfshyft_decide`, `perfshyft_check` and `perfshyft_doctor`. All are read only and stateless; they read no project files and log nothing. A generic client configuration (use the absolute path of your checkout):
+
+```json
+{
+  "mcpServers": {
+    "perfshyft": {"command": "/path/to/perfshyft/bin/perfshyft", "args": ["mcp"]}
+  }
+}
+```
+
+See [integrations/silvermint/CONTRACT.md](integrations/silvermint/CONTRACT.md) for a client contract.
+
+## Chat apps
+
+For chat apps without a shell or MCP: upload `dist/perfshyft-chat.skill` (a zip with `perfshyft/SKILL.md`), or paste `dist/perfshyft-chat.txt`. Both carry the evaluation, the limits, the language data and the Rattle rules, and label results as not checked by the engine. Regenerate after data changes with `python3 -m perfshyft.chat`.
 
 ## OMP
 
@@ -42,20 +81,21 @@ Output is compact JSON; `--text` prints tables. Exit 0: success or allowed. 2: b
 python3 integrations/omp/install.py
 ```
 
-Installs the skill (`~/.omp/agent/skills/perfshyft/`), one MCP entry in `~/.omp/agent/mcp.json`, one hook (`~/.omp/agent/hooks/pre/perfshyft-gate.ts`) and the launcher link `~/.local/bin/perfshyft`. Changed OMP files are backed up to `private/omp-backups/` first. To remove: delete those three files and the `perfshyft` entry from `mcp.json`.
+Installs the skill (`~/.omp/agent/skills/perfshyft/`), one MCP entry in `~/.omp/agent/mcp.json`, one hook (`~/.omp/agent/hooks/pre/perfshyft-gate.ts`) and the launcher link `~/.local/bin/perfshyft`, then tests the installed tools. Changed OMP files are backed up to `private/omp-backups/` first. `perfshyft off` stops blocking without touching OMP; `perfshyft uninstall` removes only these four entries.
 
 The hook asks `perfshyft gate` before OMP's `write`, `edit` and `ast_edit` tools change a file:
 
 - New empty project (no decision yet): the first source file is blocked until a decision exists. Existing projects are left alone.
-- Project with a decision: source files in a language not allowed for their path are blocked with the reason. Documentation, configuration, data and SQL, Bash, HTML, CSS are always allowed.
-- If PerfShyft fails, the write is allowed with a warning.
+- Project with a decision: source files in a language not allowed for their path are blocked with the reason. Documentation, configuration, data, SQL, Bash, HTML, CSS and files a chosen framework requires (such as `ios/` and `android/` in React Native or Flutter) are allowed.
+- If PerfShyft fails or takes more than 2 seconds, the write is allowed with a warning.
 
-**Not covered:** files created by shell commands (redirects, `cargo new`, `npm create`) or written directly from eval code are not intercepted. The skill asks the agent to decide before scaffolding.
+Files created by shell commands (redirects, `cargo new`, `npm create`) or eval code are not intercepted; `perfshyft audit` finds them, and the skill runs it before work is called finished.
 
 ## Data
 
-- `perfshyft/data/languages.json`: scores, weights and compatibility, each score with a one line reason. Change `data_version` when either data file changes.
+- `perfshyft/data/languages.json`: scores, weights and compatibility, each score with a one line reason, sources and maturity. Change `data_version` when either data file changes.
 - `perfshyft/data/limits.json`: version and platform limits, each with a source and check date. Entries older than 90 days produce a stale warning.
+- [docs/ADDING_A_LANGUAGE.md](docs/ADDING_A_LANGUAGE.md): what a new or updated language needs.
 
 ## Tests
 
@@ -63,7 +103,7 @@ The hook asks `perfshyft gate` before OMP's `write`, `edit` and `ast_edit` tools
 python3 -m unittest discover -s tests -t .
 ```
 
-Hook tests need Node 24+ or Bun and are skipped otherwise.
+Tests keep their files under `private/`. Hook tests need Node 24+ or Bun and are skipped otherwise.
 
 ## License
 

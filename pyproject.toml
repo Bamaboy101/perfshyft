@@ -9,7 +9,7 @@ description = "A language decision layer for coding LLMs."
 readme = "README.md"
 license = { text = "MIT" }
 authors = [{ name = "bamaboy101" }]
-requires-python = ">=3.10"
+requires-python = ">=3.12"
 dependencies = []
 
 [project.scripts]

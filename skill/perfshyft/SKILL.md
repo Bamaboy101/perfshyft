@@ -11,49 +11,73 @@ Run it before suggesting a language and before the first source file of a new pr
 
 ## 1. Fill in the evaluation
 
-Read the whole conversation first. Get the schema from MCP `perfshyft_schema` (it may be listed as `mcp__perfshyft_schema`) or `perfshyft schema`.
+Read the whole conversation first. Get the fields from MCP `perfshyft_schema` (may be listed as `mcp__perfshyft_schema`) or `perfshyft schema`.
 
 - Infer what you can and list every inference in `assumptions`.
-- `build_machine`: copy it from `perfshyft_doctor` or `perfshyft doctor`. Add `remote_builders` only if the user has them.
+- `build_machine`: copy `build_machine` from `perfshyft doctor` (it lists only toolchains that passed a real test). If MCP `perfshyft_doctor` says tools are untested, run `perfshyft doctor` in a terminal.
+- `remote_builders`: only builders the user has. An iOS app for the App Store needs a macOS builder with Xcode 26 or later.
+- Set `max_package_mb`, `max_memory_mb`, `max_startup_ms` only when the user states a limit.
 - Ask one short question only when the target is unknown and would change the result.
 - `required_libraries`: include a native library that does the heavy work (numpy, opencv, llama.cpp).
 - `required_language`: only a language the user explicitly requires. `experimental`: only if they explicitly want an experimental build.
 - Existing project: list its languages in `existing_languages`, evaluate only the new components, never propose a rewrite.
 - No code needed (for example a purely visual design): `"components": []` returns NOT_NEEDED.
 
+**Never write the evaluation to a temporary file.** Pass it as an MCP argument or pipe it, writing any apostrophe inside a JSON string as `\u0027`:
+
+```sh
+printf '%s' '<evaluation JSON>' | perfshyft decide
+```
+
 ## 2. Decide
 
-MCP `perfshyft_decide` with `{"evaluation": {...}}`, or `perfshyft decide evaluation.json`.
+MCP `perfshyft_decide` with `{"evaluation": {...}}`, or the pipe above.
 
 Show only this table, in your reply:
 
 | Component | Language | Why | Rattle status |
 |---|---|---|---|
 
-State a USER_REQUIRED conflict or an UNKNOWN once, in "Why". Show full scores only if asked (`full: true` or `--full`). While planning, present it as a proposal.
+State a USER_REQUIRED conflict once, in "Why". Show full scores only if asked (`full: true` or `--full`). While planning, present it as a proposal.
+
+- `NEEDS_CHECK`: no language is confirmed. Tell the user the fact to verify; write no code until it is settled.
+- `NO_LANGUAGE`: say why and what would fix it (a remote builder, a looser limit, another library).
 
 ## 3. Save and follow
 
-When coding starts, save the decision and follow it without asking the user to pick a language. Write the evaluation to a temporary file, then:
+When coding starts, save by piping the same evaluation, then follow the saved decision without asking the user to pick a language:
 
 ```sh
-perfshyft decide --full /tmp/perfshyft-evaluation.json | perfshyft save - --project <project root>
+printf '%s' '<evaluation JSON>' | perfshyft save - --project <project root>
 ```
 
-This writes `perfshyft.decision.json`. If a different decision already exists, `save` exits 2 with the difference: show it to the user and run again with `--approve` only after they agree. Outside a project folder, keep the decision in the reply and save nothing.
+This recalculates and writes `perfshyft.decision.json`. If a different decision exists, `save` exits 2 with the difference: show it to the user and run again with `--approve` only after they agree. Outside a project folder, keep the decision in the reply and save nothing.
 
 - Write each component only in its language, under its `path` in the decision.
-- Rattle READY_LATER: write that part in Rust as a small, isolated crate with few dependencies and clear function contracts, so it can be ported later. The port is not automatic; do not say it is.
+- Rattle READY_LATER never changes the language. If Rust was chosen, follow its advice: a small, isolated crate with few dependencies and clear function contracts, so it can be ported later (the port is not automatic; do not say it is). Otherwise it is information only.
 - If a write is blocked, use an allowed language. Never edit `perfshyft.decision.json` by hand.
 - Decide again only if the target, the main operation or a required library changes.
 
+## 4. Audit
+
+After the first working version, and again before you call the work finished:
+
+```sh
+perfshyft audit --project <project root>
+```
+
+It lists source files in a language the decision does not allow, including files created from the terminal or eval code. Rewrite them in the allowed language; never leave the list unexplained.
+
+## 5. Record the result
+
+Once the project works, record it, giving only values you measured (leave the rest out):
+
+```sh
+perfshyft outcome --project <project root> --package-mb 1.2 --memory-mb 3 --startup-ms 12
+```
+
+If the language had to be changed later, add `--changed-from <first language> --reason <code>`. This is learning from past results, not training a model, and stores no names, paths or code.
+
 ## Chat apps without the CLI or MCP
 
-Start the answer with **"Judgement, not checked by the PerfShyft engine."** Then:
-
-- Browser interface: TypeScript. Model training: Python, on a cloud GPU. Compute engine: Rust, or Python when a mature native library already does the work.
-- High concurrency service: Go or Rust. Small always running helper or CLI: Rust or Go. Native Mac app: Swift within that Mac's Xcode limit.
-- Cross platform mobile app: TypeScript with React Native, or Dart with Flutter. Database app: TypeScript or Go. Automation: Python.
-- Keep a language the user requires and state any serious conflict once. Keep an existing project's languages; never start a rewrite.
-- Rattle (also written Rettle): x86-64 Linux only, a research preview its authors say not to use in production. For compute, systems or correctness critical parts report READY_LATER and use an isolated Rust crate; otherwise NOT_SUITABLE.
-- Show the same table.
+Use the generated chat version of this skill (`dist/perfshyft-chat.skill` or `dist/perfshyft-chat.txt` in the PerfShyft folder). Without it, start the answer with **"Judgement, not checked by the PerfShyft engine."** Then: browser interface TypeScript; model training Python on a cloud GPU; compute engine Rust, or Python when a mature native library does the work; high concurrency service Go or Rust; small always running helper or CLI Rust or Go; native Mac app Swift within that Mac's Xcode; cross platform mobile TypeScript with React Native or Dart with Flutter; database app TypeScript or Go; automation Python. Keep a required or existing language. Rattle (also written Rettle) is x86-64 Linux only and a research preview not for production: report READY_LATER for critical compute parts without changing the language. Show the same table.

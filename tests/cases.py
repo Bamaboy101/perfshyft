@@ -42,18 +42,15 @@ def component(name, kind, target, **fields):
 
 
 def evaluation(*components, existing=(), builders=(), machine=None, summary="test project", stage="planning"):
-    build = dict(machine or MAC)
-    if builders:
-        build["remote_builders"] = [dict(b) for b in builders]
-    return {
-        "project": {
-            "summary": summary,
-            "stage": stage,
-            "build_machine": build,
-            "existing_languages": list(existing),
-        },
-        "components": [dict(c) for c in components],
+    project = {
+        "summary": summary,
+        "stage": stage,
+        "build_machine": dict(machine or MAC),
+        "existing_languages": list(existing),
     }
+    if builders:
+        project["remote_builders"] = [dict(b) for b in builders]
+    return {"project": project, "components": [dict(c) for c in components]}
 
 
 # (case id, evaluation, allowed choices for the first component, why)
@@ -256,8 +253,10 @@ CASES = [
         "cross platform mobile is React Native or Flutter",
     ),
     (
+        # This Mac's Xcode 14.2 cannot build for the App Store (Xcode 26+), so a remote builder is stated.
         "mobile-ios-native",
-        evaluation(component("app", "mobile_app", "ios", priorities=priorities(4, 4, 4, 4, 3, 3))),
+        evaluation(component("app", "mobile_app", "ios", priorities=priorities(4, 4, 4, 4, 3, 3)),
+                   builders=[MACOS_CI]),
         {"swift"},
         "an iOS only app is Swift",
     ),
@@ -331,8 +330,121 @@ CASES = [
             builders=[LINUX],
         ),
         {"rust"},
-        "correctness critical service: Rattle is READY_LATER, so Rust",
+        "correctness critical service: Rust scores highest; Rattle READY_LATER is only advice",
+    ),
+    # Phase 2 kinds and languages, written before their scores.
+    (
+        "website-static",
+        evaluation(component("site", "website", "browser", priorities=priorities(3, 2, 4, 4, 3, 4))),
+        {"typescript"},
+        "a content website is TypeScript",
+    ),
+    (
+        "website-laravel",
+        evaluation(component("shop", "website", "linux_x64", required_libraries=["laravel"]), builders=[LINUX]),
+        {"php"},
+        "Laravel is PHP",
+    ),
+    (
+        "website-rails",
+        evaluation(component("forum", "website", "linux_x64", required_libraries=["rails"]), builders=[LINUX]),
+        {"ruby"},
+        "Rails is Ruby",
+    ),
+    (
+        "agent-anthropic",
+        evaluation(component("agent", "llm_agent", "linux_x64", concurrency="medium",
+                             required_libraries=["anthropic"]), builders=[LINUX]),
+        {"python", "typescript"},
+        "agents are built with the Python or TypeScript SDKs",
+    ),
+    (
+        "pipeline-pandas",
+        evaluation(component("etl", "data_pipeline", "linux_x64", required_libraries=["pandas"]), builders=[LINUX]),
+        {"python"},
+        "pandas is Python",
+    ),
+    (
+        "pipeline-tidyverse",
+        evaluation(component("stats", "data_pipeline", "linux_x64", required_libraries=["tidyverse"]),
+                   builders=[LINUX]),
+        {"r"},
+        "tidyverse is R",
+    ),
+    (
+        "extension-browser",
+        evaluation(component("ext", "browser_extension", "browser")),
+        {"typescript"},
+        "browser extensions are TypeScript",
+    ),
+    (
+        "game-browser",
+        evaluation(component("game", "game", "browser", priorities=priorities(4, 3, 4, 3, 3, 4))),
+        {"typescript"},
+        "a browser game is TypeScript",
+    ),
+    (
+        "game-windows",
+        evaluation(component("game", "game", "windows_x64", priorities=priorities(5, 4, 2, 2, 3, 3)),
+                   builders=[WINDOWS]),
+        {"cpp", "csharp"},
+        "a desktop game uses a C++ or C# engine",
+    ),
+    (
+        "correct-api-fastapi",
+        evaluation(component("billing", "api_service", "linux_x64", required_libraries=["fastapi"],
+                             priorities=priorities(3, 2, 2, 1, 5, 3)), builders=[LINUX]),
+        {"python"},
+        "Rattle READY_LATER must not change the winner when it is not Rust",
     ),
 ]
 
 DESIGN_ONLY = evaluation(summary="a logo and a colour palette, no code", stage="idea")
+
+# The four evaluations the Phase 2 request names: (case id, evaluation, allowed choices per component).
+FOUR = [
+    (
+        "mobile-booking",
+        evaluation(
+            component("app", "mobile_app", ["ios", "android"], main_operation="browse and book appointments",
+                      priorities=priorities(3, 3, 3, 3, 4, 5),
+                      required_platform_features=["push_notifications"]),
+            component("booking-api", "api_service", "linux_x64", concurrency="medium",
+                      main_operation="store and confirm bookings", required_libraries=["postgresql"],
+                      priorities=priorities(3, 2, 2, 1, 4, 5)),
+            builders=[MACOS_CI, LINUX], summary="mobile booking app for iOS and Android", stage="coding",
+        ),
+        [{"typescript", "dart"}, {"typescript", "go"}],
+    ),
+    (
+        "agent-dashboard",
+        evaluation(
+            component("agent", "llm_agent", "linux_x64", concurrency="medium",
+                      main_operation="run tool-using tasks with an LLM", required_libraries=["anthropic"],
+                      priorities=priorities(2, 2, 2, 1, 4, 5), path="agent"),
+            component("dashboard", "browser_ui", "browser", main_operation="show runs and approve actions",
+                      priorities=priorities(2, 2, 3, 3, 3, 5), path="web"),
+            builders=[LINUX], summary="AI agent with a web dashboard", stage="coding",
+        ),
+        [{"python", "typescript"}, {"typescript"}],
+    ),
+    (
+        "linux-api",
+        evaluation(
+            component("api", "api_service", "linux_x64", concurrency="high", data_scale="medium",
+                      main_operation="serve many concurrent JSON requests", priorities=priorities(4, 3, 3, 3, 4, 3)),
+            builders=[LINUX], summary="high concurrency Linux API", stage="coding",
+        ),
+        [{"go", "rust"}],
+    ),
+    (
+        "data-engine",
+        evaluation(
+            component("engine", "compute_engine", "linux_x64", data_scale="large", concurrency="medium",
+                      main_operation="transform and aggregate large record sets exactly",
+                      priorities=priorities(5, 4, 2, 2, 5, 2)),
+            builders=[LINUX], summary="high speed Linux data engine where correctness matters", stage="coding",
+        ),
+        [{"rust"}],
+    ),
+]

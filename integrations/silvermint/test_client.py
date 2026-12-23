@@ -75,15 +75,27 @@ def main() -> int:
     tools = server.request({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})["result"]["tools"]
     check("tools/list matches tools.json", tools == load("tools.json"))
 
-    schema, failed = tool_call(server, 3, "perfshyft_schema", {})
-    check("perfshyft_schema matches evaluation.schema.json", not failed and schema == load("evaluation.schema.json"))
+    short, failed = tool_call(server, 3, "perfshyft_schema", {})
+    full_schema, failed_full = tool_call(server, 10, "perfshyft_schema", {"full": True})
+    check("perfshyft_schema is compact by default and full=true matches evaluation.schema.json",
+          not failed and not failed_full and len(json.dumps(short, separators=(",", ":"))) < 3000
+          and full_schema == load("evaluation.schema.json"))
+
+    doctor, failed = tool_call(server, 11, "perfshyft_doctor", {})
+    check("perfshyft_doctor reports the build machine and tool results",
+          not failed and {"build_machine", "tools"} <= set(doctor))
 
     request = load("sample_request.json")
     reply = server.request(request)["result"]
     decision = json.loads(reply["content"][0]["text"])
-    expected = load("sample_response.json")
-    check("sample request returns the sample decision",
-          not reply["isError"] and decision["components"] == json.loads(expected["content"][0]["text"])["components"])
+    expected = json.loads(load("sample_response.json")["content"][0]["text"])
+
+    def core(result: dict) -> list:
+        # Past results and tool warnings differ between machines; the choice must not.
+        return [(c["component"], c["language"], c["runtime"], c["runner_up"], c["rattle"]["status"])
+                for c in result["components"]]
+
+    check("sample request returns the sample decision", not reply["isError"] and core(decision) == core(expected))
 
     full, failed = tool_call(server, 5, "perfshyft_decide",
                              {**request["params"]["arguments"], "full": True})
