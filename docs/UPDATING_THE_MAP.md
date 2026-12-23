@@ -127,6 +127,7 @@ try {
 } finally {
   chrome.kill();
   await closed;
+  await sleep(2000); // Chrome's helper processes exit a little later and would recreate the folder
   fs.rmSync(work, { recursive: true, force: true });
 }
 ```
