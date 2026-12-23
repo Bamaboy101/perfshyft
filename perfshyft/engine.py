@@ -773,8 +773,9 @@ _APPLE_STUBS = {"python3", "swift", "clang", "git", "javac"}
 
 
 def _run(argv: list[str]) -> str | None:
-    env = {**os.environ, "GOTOOLCHAIN": "local", "RUSTUP_AUTO_INSTALL": "0",
-           "DOTNET_CLI_TELEMETRY_OPTOUT": "1", "DOTNET_NOLOGO": "1"}
+    # Version probes must not fetch toolchains, check for updates or send telemetry.
+    env = {**os.environ, "GOTOOLCHAIN": "local", "RUSTUP_AUTO_INSTALL": "0", "GH_NO_UPDATE_NOTIFIER": "1",
+           "GH_NO_EXTENSION_UPDATE_NOTIFIER": "1", "DOTNET_CLI_TELEMETRY_OPTOUT": "1", "DOTNET_NOLOGO": "1"}
     try:
         proc = subprocess.run(argv, capture_output=True, text=True, timeout=20, env=env, cwd="/",
                               stdin=subprocess.DEVNULL)
