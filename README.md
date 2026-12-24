@@ -4,10 +4,10 @@ PerfShyft chooses the right coding language before an AI writes the first line.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/map-dark.png">
-  <img src="docs/images/map-light.png" alt="Map of the eight parts of PerfShyft and how they connect">
+  <img src="docs/images/map-light.png" alt="The six parts of PerfShyft and how they connect: connections to coding tools, language guard, decision maker, language rules, learning from results and chat app files">
 </picture>
 
-Explore the [interactive map](docs/perfshyft-map.html): download the file and open it in a browser.
+The picture shows the six parts of PerfShyft. Explore the [interactive map](docs/perfshyft-map.html): download the file and open it in a browser.
 
 ## What it does
 
@@ -21,6 +21,13 @@ Explore the [interactive map](docs/perfshyft-map.html): download the file and op
 In a live test, an AI coding agent was asked: "Let's build a small always running Mac helper that watches a folder and reports file changes."
 
 This is the short decision PerfShyft gives for that helper:
+
+| Part | Language | Runner up | Why | Rattle |
+|---|---|---|---|---|
+| `folderwatch` | Rust | Go | Rust scores highest for this CLI or helper: clap and small static binaries; strong on memory and correctness. | Not suitable: not a compute, systems or correctness critical component |
+
+<details>
+<summary>Full decision as JSON</summary>
 
 ```json
 {
@@ -52,6 +59,8 @@ This is the short decision PerfShyft gives for that helper:
 }
 ```
 
+</details>
+
 The agent then built the helper in Rust. Measured on the finished program:
 
 | Measure | Result |
@@ -64,11 +73,17 @@ This is one test on one Mac (Intel, macOS 12.7.6). It is not a benchmark.
 
 ## The two main flows
 
-![A request to build an app gets a language decision](docs/images/flow-decision.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/flow-decision-dark.svg">
+  <img src="docs/images/flow-decision-light.svg" alt="Let's build an app, describe the app, remove what cannot work, score the rest, Rust chosen and saved, coding starts">
+</picture>
 
 A request to build an app gets a language decision before any code.
 
-![A file in the wrong language is blocked](docs/images/flow-blocked.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/flow-blocked-dark.svg">
+  <img src="docs/images/flow-blocked-light.svg" alt="Agent writes report.py, the guard checks the saved choice, blocked because this project uses Rust, agent writes it in Rust">
+</picture>
 
 In OMP, a file in the wrong language is blocked and the agent is told which one to use.
 

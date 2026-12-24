@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="830" height="264" viewBox="0 0 830 264" role="img" aria-labelledby="title" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title id="title">Let's build an app, describe the app, remove what cannot work, score the rest, Rust chosen and saved, coding starts</title>
+  <defs>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="12" cy="12" r="1" fill="#d2d2ce"/></pattern>
+    <filter id="shadow" x="-10%" y="-20%" width="120%" height="150%"><feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#000000" flood-opacity="0.08"/></filter>
+    <marker id="head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8a8e93"/></marker>
+  </defs>
+  <rect width="830" height="264" rx="16" fill="#f3f3f1"/>
+  <rect width="830" height="264" rx="16" fill="url(#dots)"/>
+
+  <g fill="none" stroke="#8a8e93" stroke-width="2" marker-end="url(#head)">
+    <path d="M258 64H294"/>
+    <path d="M534 64H570"/>
+    <path d="M691 108V120Q691 132 679 132H151Q139 132 139 144V154"/>
+    <path d="M258 200H294"/>
+    <path d="M534 200H570"/>
+  </g>
+
+  <g class="step">
+    <rect x="20" y="20" width="238" height="88" rx="20" fill="#ffffff" stroke="#000000" stroke-opacity="0.1" filter="url(#shadow)"/>
+    <rect x="36" y="48" width="32" height="32" rx="10" fill="#3b6fd1" fill-opacity="0.13"/>
+    <text x="52" y="70" text-anchor="middle" font-size="18" font-weight="700" fill="#3b6fd1">1</text>
+    <text x="80" y="58" font-size="21" font-weight="600" fill="#161616">“Let's build</text>
+    <text x="80" y="84" font-size="21" font-weight="600" fill="#161616">an app”</text>
+  </g>
+  <g class="step">
+    <rect x="296" y="20" width="238" height="88" rx="20" fill="#ffffff" stroke="#000000" stroke-opacity="0.1" filter="url(#shadow)"/>
+    <rect x="312" y="48" width="32" height="32" rx="10" fill="#3b6fd1" fill-opacity="0.13"/>
+    <text x="328" y="70" text-anchor="middle" font-size="18" font-weight="700" fill="#3b6fd1">2</text>
+    <text x="356" y="58" font-size="21" font-weight="600" fill="#161616">Describe</text>
+    <text x="356" y="84" font-size="21" font-weight="600" fill="#161616">the app</text>
+  </g>
+  <g class="step">
+    <rect x="572" y="20" width="238" height="88" rx="20" fill="#ffffff" stroke="#000000" stroke-opacity="0.1" filter="url(#shadow)"/>
+    <rect x="588" y="48" width="32" height="32" rx="10" fill="#3b6fd1" fill-opacity="0.13"/>
+    <text x="604" y="70" text-anchor="middle" font-size="18" font-weight="700" fill="#3b6fd1">3</text>
+    <text x="632" y="58" font-size="21" font-weight="600" fill="#161616">Remove what</text>
+    <text x="632" y="84" font-size="21" font-weight="600" fill="#161616">cannot work</text>
+  </g>
+  <g class="step">
+    <rect x="20" y="156" width="238" height="88" rx="20" fill="#ffffff" stroke="#000000" stroke-opacity="0.1" filter="url(#shadow)"/>
+    <rect x="36" y="184" width="32" height="32" rx="10" fill="#3b6fd1" fill-opacity="0.13"/>
+    <text x="52" y="206" text-anchor="middle" font-size="18" font-weight="700" fill="#3b6fd1">4</text>
+    <text x="80" y="194" font-size="21" font-weight="600" fill="#161616">Score</text>
+    <text x="80" y="220" font-size="21" font-weight="600" fill="#161616">the rest</text>
+  </g>
+  <g class="step">
+    <rect x="296" y="156" width="238" height="88" rx="20" fill="#ffffff" stroke="#1a8a5b" stroke-width="2" filter="url(#shadow)"/>
+    <rect x="312" y="184" width="32" height="32" rx="10" fill="#1a8a5b" fill-opacity="0.13"/>
+    <text x="328" y="206" text-anchor="middle" font-size="18" font-weight="700" fill="#1a8a5b">5</text>
+    <text x="356" y="194" font-size="21" font-weight="600" fill="#161616">Rust chosen</text>
+    <text x="356" y="220" font-size="21" font-weight="600" fill="#161616">and saved</text>
+  </g>
+  <g class="step">
+    <rect x="572" y="156" width="238" height="88" rx="20" fill="#ffffff" stroke="#000000" stroke-opacity="0.1" filter="url(#shadow)"/>
+    <rect x="588" y="184" width="32" height="32" rx="10" fill="#3b6fd1" fill-opacity="0.13"/>
+    <text x="604" y="206" text-anchor="middle" font-size="18" font-weight="700" fill="#3b6fd1">6</text>
+    <text x="632" y="194" font-size="21" font-weight="600" fill="#161616">Coding</text>
+    <text x="632" y="220" font-size="21" font-weight="600" fill="#161616">starts</text>
+  </g>
+</svg>
